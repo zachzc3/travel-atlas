@@ -14,7 +14,16 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("ta." + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem("ta." + k, JSON.stringify(v)) };
 
 const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false };
-let POP = {}, CITIES = [], HWY = null, hwyP = null;
+let POP = {}, CITIES = [], HWY = null, hwyP = null, METROS = [];
+let metroFilter = { top: 100, show: "all" };
+function metroStats() {
+  return METROS.map((m, i) => {
+    const got = m[2].filter(id => countyLevel.has(id));
+    const pGot = d3.sum(got, id => POP[id] || 0), pAll = d3.sum(m[2], id => POP[id] || 0);
+    return { rank: i + 1, name: m[0], pop: m[1], counties: m[2], got: got.length, been: got.length > 0, share: pAll ? pGot / pAll : 0, lvl: d3.max(got, id => countyLevel.get(id).lvl) || 0 };
+  });
+}
+const shortMetro = n => n.replace(/-[^,]*(?=,)/, "").replace(/,\s*([A-Z]{2})(-[A-Z]{2})*$/, ", $1");
 const stOf = (s, t) => s.st || t.status;
 const okSt = st => st === "visited" || (st === "likely" && opt.likely);
 
@@ -243,7 +252,7 @@ $("#zre").onclick = () => svg.transition().duration(500).call(zoom.transform, d3
 function sizeMarks() {
   const k = zk;
   vp.selectAll(".place").attr("r", d => (d.lvl >= 4 ? 5.5 : d.lvl === 3 ? 4.2 : 3.4) / Math.sqrt(k) + (k > 6 ? 0.6 : 0) / k);
-  vp.selectAll(".bk").attr("r", d => (d.done ? 4.2 : 2.6) / Math.sqrt(k));
+  vp.selectAll(".bk").attr("r", function (d) { return this.dataset.r ? +this.dataset.r / Math.sqrt(k) : (d.done ? 4.2 : 2.6) / Math.sqrt(k); });
   vp.selectAll(".blab").attr("font-size", 11 / k).attr("stroke-width", 3 / k).attr("dy", -6 / k);
   vp.selectAll(".city").attr("r", function () { return +this.dataset.r / Math.sqrt(k); });
   d3.select("#trav").attr("r", 6 / k); d3.select("#halo").attr("r", 15 / k);
@@ -459,6 +468,16 @@ function bucketItems(list) {
 }
 function drawBucket() {
   const g = d3.select("#bucketg");
+  if (opt.bucket === "metros") {
+    const rs = d3.scaleSqrt([5e4, 2e7], [2.2, 16]);
+    const data = metroStats().map(m => { const fs = counties.filter(c => m.counties.includes(c.id)); m.cen = d3.geoCentroid({ type: "FeatureCollection", features: fs }); return m; }).filter(m => xy(...m.cen));
+    g.selectAll("circle").data(data, d => d.name).join("circle").attr("class", "bk metro")
+      .attr("cx", d => xy(...d.cen)[0]).attr("cy", d => xy(...d.cen)[1]).attr("data-r", d => rs(d.pop))
+      .attr("fill", d => d.been ? "var(--accent)" : "#1f4e79").attr("fill-opacity", d => d.been ? .6 : .3)
+      .on("mousemove", (e, d) => showTip(e, `<b>${esc(d.name)}</b><br>#${d.rank} · ${d3.format(",")(d.pop)} people<br>${d.been ? `✓ Been: ${d.got} of ${d.counties.length} counties (${Math.round(d.share * 100)}% of its people)` : "Not yet"}`))
+      .on("mouseleave", hideTip);
+    sizeMarks(); return;
+  }
   const items = opt.bucket ? bucketItems(opt.bucket).filter(d => xy(d.lon, d.lat)) : [];
   const col = d => opt.bucket === "michelin" ? ["#8a6d1f", "#b8862b", "#d7a93a", "#f0cf6a"][d.extra[0]] : opt.bucket === "unesco" ? "#2f7d6d" : "#3d6b8f";
   g.selectAll("circle").data(items, d => d.n).join("circle").attr("class", "bk")
@@ -678,7 +697,8 @@ function stats() {
   const box = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat"><b>${v}</b><span>${l}</span>${x}</div>`;
   $("#stats").innerHTML = box(cs.size, "countries", extra(cs.size, csC.size)) + box(cont.size, "continents") + box(ss.size, "US states", extra(ss.size, ssC.size)) +
     box(provinces ? provLevel.size : "…", "states &amp; provinces", `<small>worldwide</small>`) + box(counties, "US counties", `<small>of 3,143</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
-    (popUS ? box(Math.round(popGot / popUS * 100) + "%", "of Americans", `<small>live in a county I've been to</small>`) : "") + box(Math.round(miles / 1000) + "k", "miles traveled", "<small>as the crow flies</small>") + box(nights.size, "nights away", "<small>on dated trips</small>");
+    (popUS ? box((popGot / 1e6).toFixed(1) + "M", "people live in my counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
+    (METROS.length ? (ms => box(ms.slice(0, 100).filter(m => m.been).length + "/100", "biggest US metros", `<small>${ms.filter(m => m.been).length} of ${ms.length} metros overall</small>`))(metroStats()) : "") + box(Math.round(miles / 1000) + "k", "miles traveled", "<small>as the crow flies</small>") + box(nights.size, "nights away", "<small>on dated trips</small>");
 }
 function legend() {
   const rows = [4, 3, 2, 1].map(l => `<div><i class="sw" style="background:${LVC[l]}"></i>${LVN[l]}</div>`).join("");
@@ -757,7 +777,7 @@ function cycleCounty(id) {
   const nxt = (cur + 1) % 5;
   if (nxt === 0 && countyAuto.has(id)) e[id] = 0; else if (nxt === 0) delete e[id]; else e[id] = nxt;
   if (countyAuto.has(id) && nxt === countyAuto.get(id).lvl) delete e[id];
-  store.set("counties", e); computeLevels(); paint(); renderCounties(); stats();
+  store.set("counties", e); computeLevels(); paint(); renderCounties(); renderMetros(); stats();
   const d = counties.find(c => c.id === id);
   $("#editNote").textContent = `${d.properties.name} County, ${stateName(id)}: ${LVN[countyLevel.get(id)?.lvl || 0] || "not visited"}`;
 }
@@ -770,7 +790,7 @@ $("#copyC").onclick = () => {
   const s = "const COUNTY_LOG = " + JSON.stringify(edits()) + ";\nconst REGION_LOG = " + JSON.stringify(regionEdits()) + ";";
   navigator.clipboard?.writeText(s).then(() => $("#editNote").textContent = "Copied. Paste it over the COUNTY_LOG line in js/data.js.", () => prompt("Copy this into js/data.js:", s));
 };
-$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); computeLevels(); computeProv(); paint(); renderCounties(); renderRegions(); stats(); } };
+$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); computeLevels(); computeProv(); paint(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
 function renderCounties() {
   const rows = states.filter(s => +s.id <= 56).map(s => {
     const total = counties.filter(c => c.id.slice(0, 2) === s.id).length;
@@ -820,6 +840,27 @@ function renderRegions() {
   });
 }
 
+function renderMetros() {
+  const el = $("#metroTable"); if (!el || !METROS.length) return;
+  const all = metroStats();
+  const n = k => all.slice(0, k).filter(m => m.been).length;
+  $("#metroSummary").innerHTML = [[10, "Top 10"], [25, "Top 25"], [50, "Top 50"], [100, "Top 100"], [all.length, "All metros"]].map(([k, l]) =>
+    `<div class="stat"><b>${n(k)}<span class="note" style="font:600 15px Inter"> / ${k}</span></b><span>${l}</span><div class="bar" style="margin-top:6px"><i style="width:${n(k) / k * 100}%"></i></div></div>`).join("");
+  const seg = (key, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button data-mf="${key}" data-v="${v}" aria-pressed="${metroFilter[key] == v}">${l}</button>`).join("")}</div>`;
+  $("#metroFilters").innerHTML = seg("top", [[25, "Top 25"], [50, "Top 50"], [100, "Top 100"], [999, "All"]]) + seg("show", [["all", "All"], ["been", "Been"], ["missing", "Missing"]]);
+  $$("[data-mf]").forEach(b => b.onclick = () => { metroFilter[b.dataset.mf] = b.dataset.mf === "top" ? +b.dataset.v : b.dataset.v; renderMetros(); });
+  const rows = all.slice(0, metroFilter.top).filter(m => metroFilter.show === "all" || (metroFilter.show === "been") === m.been);
+  el.innerHTML = `<thead><tr><th class="n">#</th><th>Metro area</th><th class="n">People</th><th></th><th class="n">Counties</th><th class="n" title="Share of the metro's people who live in a county I've been to">Reached</th></tr></thead><tbody>${rows.map(m => `<tr class="click" data-r="${m.rank}"><td class="n">${m.rank}</td><td>${m.been ? `<i class="dot" style="background:${LVC[m.lvl]}"></i>` : '<i class="dot" style="background:var(--line)"></i>'}${esc(m.name)}</td><td class="n">${d3.format(",")(m.pop)}</td><td>${m.been ? '<span class="badge b-visited">been</span>' : '<span class="badge b-planned">missing</span>'}</td><td class="n">${m.got}/${m.counties.length}</td><td class="n">${m.been ? Math.round(m.share * 100) + "%" : ""}</td></tr>`).join("")}</tbody>`;
+  const miss = all.slice(0, 100).filter(m => !m.been);
+  $("#metroNext").innerHTML = miss.length ? `<b>Biggest metros still missing:</b> ${miss.slice(0, 8).map(m => `${esc(shortMetro(m.name))} <span class="note">(#${m.rank})</span>`).join(", ")}` : "Every top-100 metro done.";
+  $$("#metroTable tr[data-r]").forEach(tr => tr.onclick = () => {
+    const m = all[+tr.dataset.r - 1];
+    if (playing) pause(); started = false; if (mode !== "usa") setMode("usa");
+    zoomToBounds(path.bounds({ type: "FeatureCollection", features: counties.filter(c => m.counties.includes(c.id)) }), 30);
+    $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+}
+
 /* ---------- bucket tab ---------- */
 function renderBucket() {
   const cs = new Set(PLACES.filter(shown).map(p => p.c)), ss = new Set([...stateLv.keys()]);
@@ -838,6 +879,10 @@ function renderBucket() {
     html += `<details class="card"><summary>${title}${prog(n, items.length)}</summary>${sub ? `<p class="note">${sub}</p>` : ""}<div class="checks">${items.map(i => `<label><input type="checkbox" data-l="${k}" data-n="${esc(i.n)}" ${i.done ? "checked" : ""} ${i.auto ? "disabled" : ""}><span>${esc(i.n)}${i.auto ? ' <span class="auto">✓ been</span>' : i.near && !i.done ? ' <span class="note">· nearby</span>' : ""}</span></label>`).join("")}</div></details>`;
   }
   const near = (k, label, f) => { const it = bucketItems(k).filter(i => i.near); return `<details class="card"><summary>${label}<div class="prog"><b>${it.length}</b><span class="note">within 8 miles of somewhere I've been</span></div></summary><div class="checks">${it.map(i => `<label><span>${esc(i.n)} <span class="note">${f(i)}</span></span></label>`).join("")}</div></details>`; };
+  if (METROS.length) {
+    const ms = metroStats().slice(0, 100), got = ms.filter(m => m.been);
+    html += `<details class="card"><summary>Top 100 US metros${prog(got.length, 100)}</summary><p class="note">Census metro areas by 2024 population. Checked when I've been to any county in the metro.</p><div class="checks">${ms.map(m => `<label><span>${m.rank}. ${esc(shortMetro(m.name))}${m.been ? ' <span class="auto">✓ been</span>' : ""}</span></label>`).join("")}</div></details>`;
+  }
   if (CITIES.length) {
     const top = CITIES.slice(0, 100), got = top.filter(c => c._been ?? (c._been = cityNear(c)));
     html += `<details class="card"><summary>World's 100 biggest cities${prog(got.length, 100)}</summary><p class="note">By metro population (Natural Earth). Checked when a stop on the map is within 20 miles.</p><div class="checks">${top.map((c, i) => `<label><span>${i + 1}. ${esc(c[0])} <span class="note">${(c[4] / 1e6).toFixed(1)}M</span>${got.includes(c) ? ' <span class="auto">✓ been</span>' : ""}</span></label>`).join("")}</div></details>`;
@@ -885,7 +930,7 @@ $$(".tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 function refresh() {
   CITIES.forEach(c => delete c._been);
   PLACES = buildPlaces(); buildTimeline(); computeLevels(); computeProv(); stats(); legend(); detail = null;
-  drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderCounties(); renderRegions(); renderBucket(); renderIdeas();
+  drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas();
 }
 $("#oRoutes").onchange = e => { opt.routes = e.target.checked; drawRoutes(); };
 $("#oGhost").onchange = e => { opt.ghost = e.target.checked; drawRoutes(); drawPlaces(); legend(); buildCalendar(); movePlayhead(); };
@@ -902,9 +947,10 @@ Promise.all([
   d3.json("https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json"),
   d3.json("data/bucket.json"),
   d3.json("data/population.json").catch(() => ({})),
-  d3.json("data/cities.json").catch(() => [])
-]).then(([w, u, b, pop, cities]) => {
-  world = w; us = u; BK = b; POP = pop; CITIES = cities;
+  d3.json("data/cities.json").catch(() => []),
+  d3.json("data/metros.json").catch(() => [])
+]).then(([w, u, b, pop, cities, metros]) => {
+  world = w; us = u; BK = b; POP = pop; CITIES = cities; METROS = metros;
   countries = topojson.feature(w, w.objects.countries).features;
   states = topojson.feature(u, u.objects.states).features;
   counties = topojson.feature(u, u.objects.counties).features.filter(c => +c.id.slice(0, 2) <= 56);
@@ -914,7 +960,7 @@ Promise.all([
   const missing = [...new Set(PLACES.map(p => p.c))].filter(c => !names.has(c));
   if (missing.length) console.warn("Country names not in the map:", missing);
   buildTimeline(); computeLevels(); stats(); legend();
-  resize(); buildCalendar(); renderTrips(); renderPlaces(); renderCounties(); renderRegions(); renderBucket(); renderIdeas(); updateNow();
+  resize(); buildCalendar(); renderTrips(); renderPlaces(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas(); updateNow();
   loadProvinces();
   const h = location.hash.slice(1); if (h && $("#p-" + h)) tab(h);
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });

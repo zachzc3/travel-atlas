@@ -8,6 +8,7 @@ Everywhere I've been since 2017, as an interactive atlas: <https://zachzc3.githu
 - **Regions**: the 4,596 states, provinces and prefectures worldwide, with district drill-downs for 14 countries, loaded from [Alt History Atlas](https://zachzc3.github.io/alt-history-atlas/).
 - **US counties**, county-collector style: counties come from stops automatically, and Edit mode lets you log drive-throughs by hand.
 - **Layers**: Highways (US Interstates, US highways and major highways worldwide) and Population (US county population shading with my counties outlined, plus world cities over 300k sized by population). Stats include the share of Americans who live in a county I've been to.
+- **Metro areas**: all 387 US metros by 2024 population, been vs. missing (any county counts), with the share of each metro's people reached, plus the total population of every county I've been to.
 - **Trips**, **Places**, a **Bucket list** (national parks, stadiums, capitols, UNESCO, Michelin, top 101 food) and **Ideas** (road trips and trips that never happened).
 
 ## Editing
@@ -17,7 +18,7 @@ Everything lives in `js/data.js`: trips, stops, dates and the bases trips start 
 
 Counties and regions you log on the site are saved in your browser. Use **Copy for data.js** on the Counties tab to make them permanent.
 
-`data/bucket.json` is built from the Google My Maps exports by `scripts/build_bucket.py`; `data/highways.json`, `data/population.json` and `data/cities.json` by `scripts/build_overlays.py`.
+`data/bucket.json` is built from the Google My Maps exports by `scripts/build_bucket.py`; `data/highways.json`, `data/population.json` and `data/cities.json` by `scripts/build_overlays.py`; `data/metros.json` by `scripts/build_metros.py`.
 
 The county log in `js/data.js` was seeded from my mob-rule county map image (Visited, Slept At, Lived At), read automatically, so a few small counties may be off.
 

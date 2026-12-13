@@ -33,7 +33,7 @@ h1 span{color:var(--accent)}
 .lede{color:var(--mute);margin:8px 0 0;max-width:62ch}
 .hub{font-size:14px;color:var(--mute);text-decoration:none}
 .hub:hover{color:var(--ink)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:20px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 .stat b{display:block;font:800 30px/1.1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
 .stat span{font-size:13px;color:var(--mute)}
@@ -197,7 +197,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <label class="chip">Overlay <select id="oBucket" aria-label="Bucket-list overlay">
         <option value="">None</option><option value="parks">National parks</option><option value="unesco">UNESCO &amp; wonders</option>
         <option value="michelin">Michelin stars</option><option value="food">Top 101 food</option><option value="stadiums">NFL &amp; MLB stadiums</option>
-        <option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
+        <option value="metros">US metro areas</option><option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
         <option value="americana">Peak Americana</option></select></label>
     </div>
     <div class="legend" id="legend"></div>
@@ -257,6 +257,12 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <div id="cSummary"></div>
       <div><table id="stateTable"></table></div>
     </div>
+    <h2 style="margin-top:36px">Metro areas</h2>
+    <p class="sub">All 387 US metropolitan areas by 2024 population (Census). A metro counts once I've been to any of its counties; "Reached" is the share of its people who live in those counties. Click a row to zoom to it, or pick <b>US metro areas</b> in the map's Overlay menu.</p>
+    <div class="stats" id="metroSummary" style="margin-top:0"></div>
+    <p class="note" id="metroNext" style="margin:12px 0"></p>
+    <div class="filters" id="metroFilters"></div>
+    <table id="metroTable"></table>
     <h2 style="margin-top:36px">States &amp; provinces worldwide</h2>
     <p class="sub">The same idea for the whole world, using the 4,596 first-level regions (states, provinces, prefectures, counties) and the district layers from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a>. Click a country to zoom to it, or open its districts where finer data exists.</p>
     <div id="regionTable"></div>
@@ -279,7 +285,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-<script src="js/data.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/data.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
