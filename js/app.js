@@ -873,7 +873,7 @@ function legend() {
 }
 
 /* ---------- trips tab ---------- */
-let tripFilter = "all";
+let tripFilter = "all", tripCont = "all";
 function tripDates(t) {
   const d = t.stops.filter(s => s.d0); if (!d.length) return t.year ? String(t.year) : "Dates not recorded";
   const a = dayN(d[0].d0), b = dayN(d[d.length - 1].d1 || d[d.length - 1].d0);
@@ -900,10 +900,16 @@ function renderTrips() {
   TRIPS.forEach(t => { if (t.kindName && !KIND_LABEL[t.kind]) KIND_LABEL[t.kind] = t.kindName; });
   const kk = t => t.kind === "study" ? "education" : t.kind;
   const kinds = [["all", "All"], ...[...new Set(TRIPS.filter(t => t.status !== "planned").map(kk))].map(k => [k, kindLabel(k)])];
-  $("#tripFilters").innerHTML = `<div class="seg" role="group">${kinds.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === tripFilter}">${l}</button>`).join("")}</div>`;
-  $$("#tripFilters button").forEach(b => b.onclick = () => { tripFilter = b.dataset.k; renderTrips(); });
+  const CONTS = ["North America", "South America", "Europe", "Africa", "Asia", "Oceania"];
+  const tCont = t => new Set(t.stops.map(s => contOf(s.c)).filter(Boolean));
+  const have = CONTS.filter(ct => TRIPS.some(t => t.status !== "planned" && tCont(t).has(ct)));
+  if (tripCont !== "all" && !have.includes(tripCont)) tripCont = "all";
+  $("#tripFilters").innerHTML = `<div class="seg" role="group" aria-label="Category">${kinds.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === tripFilter}">${l}</button>`).join("")}</div>` +
+    (have.length > 1 ? `<div class="seg" role="group" aria-label="Continent">${[["all", "All continents"], ...have.map(c => [c, c])].map(([k, l]) => `<button data-ct="${k}" aria-pressed="${k === tripCont}">${l}</button>`).join("")}</div>` : "");
+  $$("#tripFilters [data-k]").forEach(b => b.onclick = () => { tripFilter = b.dataset.k; renderTrips(); });
+  $$("#tripFilters [data-ct]").forEach(b => b.onclick = () => { tripCont = b.dataset.ct; renderTrips(); });
   if (tripFilter !== "all" && !kinds.some(([k]) => k === tripFilter)) tripFilter = "all";
-  const list = TRIPS.filter(t => t.status !== "planned" && (tripFilter === "all" || kk(t) === tripFilter))
+  const list = TRIPS.filter(t => t.status !== "planned" && (tripFilter === "all" || kk(t) === tripFilter) && (tripCont === "all" || tCont(t).has(tripCont)))
     .sort((a, b) => (b.year || 0) - (a.year || 0) || ((b.stops[0].d0 && dayN(b.stops[0].d0)) || 0) - ((a.stops[0].d0 && dayN(a.stops[0].d0)) || 0));
   $("#tripGrid").innerHTML = list.map(t => {
     const ctry = [...new Set(t.stops.map(s => s.c === US ? s.s : s.c))];
