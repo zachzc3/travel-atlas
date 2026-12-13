@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Travel Atlas</title>
+<meta name="description" content="A personal travel atlas: every country, state, county and city visited, trips replayed day by day on a map and calendar, plus bucket lists and road-trip ideas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a well-kept travel journal: plain, specific, a little proud
+   IDEA an old paper atlas you can press play on
+   PICTURE the big map, terracotta where I've been, a dot that flies trip to trip while the calendar fills in
+   COLOUR paper ground, ink navy; a terracotta ramp for visit depth (lived > stayed > visited > passed); slate blue for plans
+   TYPE Fraunces display + Inter text
+   LAYOUT title and stats, the full-width map with player bar, then tabbed sections */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f1e7,#12171d);--ink:light-dark(#1d2733,#eef1f4);--mute:light-dark(#66707c,#9aa5b1);--line:light-dark(#ddd3c2,#2a333d);
+--card:light-dark(#fffaf1,#1a2129);--ocean:light-dark(#dde7e9,#0e1820);--land:light-dark(#f3ecdf,#212a33);--border:light-dark(#c9bda7,#38444f);
+--lived:#7a2610;--stayed:#c8502a;--visited:#ec8f4e;--passed:#f6c9a0;--plan:light-dark(#3d6b8f,#7fa8c9);--accent:#c8502a}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(3vw,14px)}
+header{padding:28px 0 14px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 28px}
+h1{font:800 clamp(34px,5vw,54px)/1 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0}
+h1 span{color:var(--accent)}
+.lede{color:var(--mute);margin:8px 0 0;max-width:62ch}
+.hub{font-size:14px;color:var(--mute);text-decoration:none}
+.hub:hover{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.stat b{display:block;font:800 30px/1.1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.stat small{display:block;font-size:12px;color:var(--mute)}
+/* map */
+.mapcard{position:relative;margin-top:16px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--ocean)}
+#map{display:block;width:100%;height:min(64vh,640px);min-height:380px;touch-action:none;cursor:grab}
+#map:active{cursor:grabbing}
+.country,.county,.state{stroke:var(--border);stroke-width:.5px;vector-effect:non-scaling-stroke;fill:var(--land)}
+.county{stroke-width:.25px}
+.unit{stroke-width:.45px;stroke:var(--mute);stroke-opacity:.6}
+.mesh{fill:none;stroke:var(--border);stroke-width:.6px;vector-effect:non-scaling-stroke;pointer-events:none}
+.mesh.st{stroke:var(--mute);stroke-opacity:.5}
+.lvl1{fill:var(--passed)}.lvl2{fill:var(--visited)}.lvl3{fill:var(--stayed)}.lvl4{fill:var(--lived)}
+.lk.lvl1{fill:url(#h1)}.lk.lvl2{fill:url(#h2)}.lk.lvl3{fill:url(#h3)}.lk.lvl4{fill:url(#h4)}
+.country:hover,.county:hover,.state:hover{stroke:var(--ink);stroke-width:1.2px}
+.route{fill:none;stroke-width:1.6px;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:.85;pointer-events:none}
+.ghost{fill:none;stroke:var(--plan);stroke-width:1.4px;stroke-dasharray:4 4;vector-effect:non-scaling-stroke;pointer-events:none}
+.place{stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1px;cursor:pointer}
+.place.lk{stroke:var(--ink);stroke-dasharray:2 1.5}
+.place.gh{fill:none;stroke:var(--plan);stroke-dasharray:2 2;stroke-width:1.2px}
+.place.hide{display:none}
+.blab{font:600 11px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
+.bk{stroke:var(--card);stroke-width:.6px;vector-effect:non-scaling-stroke;cursor:pointer}
+#trav{fill:var(--accent);stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke;pointer-events:none}
+#halo{fill:var(--accent);opacity:.25;pointer-events:none}
+.maptools{position:absolute;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;padding:7px 12px;cursor:pointer;min-height:36px;font-weight:600;font-size:13px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
+.chip input{accent-color:var(--accent);margin:0}
+.chip select{border:0;background:none;font-weight:600;font-size:13px;cursor:pointer}
+.zoomb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px}
+.zoomb button{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;font-weight:700}
+.legend{position:absolute;left:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:3px}
+.legend div{display:flex;align-items:center;gap:7px}
+.sw{width:14px;height:12px;border-radius:3px;display:inline-block;flex:none}
+#info{position:absolute;top:56px;right:10px;width:min(320px,calc(100% - 20px));max-height:calc(100% - 110px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 12px 30px -18px #0008;display:none}
+#info.on{display:block}
+#info h3{margin:0 24px 2px 0;font:700 20px/1.2 Fraunces,Georgia,serif}
+#info .x{position:absolute;top:8px;right:8px;border:0;background:none;font-size:20px;cursor:pointer;width:32px;height:32px;color:var(--mute)}
+#info ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+#info li small{color:var(--mute);display:block}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:7px;font-size:12.5px;line-height:1.35;max-width:260px;display:none;z-index:9}
+/* player */
+.player{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:10px 14px;margin-top:-14px;padding-top:24px}
+#play{width:46px;height:46px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:18px;cursor:pointer;flex:none;display:grid;place-items:center}
+#play:focus-visible,.seg button:focus-visible,.tabs button:focus-visible{outline:3px solid var(--plan);outline-offset:2px}
+.now{min-width:190px;flex:1 1 220px}
+.now b{font:700 18px/1.2 Fraunces,Georgia,serif;display:block;font-variant-numeric:tabular-nums}
+.now span{font-size:13px;color:var(--mute)}
+#scrub{flex:3 1 320px;accent-color:var(--accent)}
+.pc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.counter{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.counter b{color:var(--ink)}
+/* tabs */
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:26px 0 0;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:600;cursor:pointer;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
+section.pane{padding:20px 0 50px}
+section.pane[hidden]{display:none}
+h2{font:800 26px/1.15 Fraunces,Georgia,serif;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 16px;max-width:75ch}
+/* calendar */
+#cal{overflow-x:auto}
+#cal svg{display:block}
+.cell{stroke:var(--bg);stroke-width:1px;cursor:pointer}
+.cal-y{font:700 13px Inter,sans-serif;fill:var(--ink)}
+.cal-m{font:500 10.5px Inter,sans-serif;fill:var(--mute)}
+#ph{fill:none;stroke:var(--ink);stroke-width:2px;pointer-events:none}
+.triplegend{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tl{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 11px 4px 6px;font-size:13px;cursor:pointer;min-height:32px}
+.tl i{width:14px;height:14px;border-radius:50%;flex:none}
+.tl.lk i{background-image:repeating-linear-gradient(45deg,transparent 0 2px,#fff8 2px 4px)}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card h3{margin:0;font:700 18px/1.25 Fraunces,Georgia,serif;display:flex;gap:8px;align-items:baseline}
+.card h3 i{width:11px;height:11px;border-radius:50%;flex:none;transform:translateY(-1px)}
+.card p{margin:0;color:var(--mute);font-size:14px}
+.meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;letter-spacing:.02em}
+.b-visited{background:color-mix(in srgb,var(--stayed) 18%,transparent);color:var(--stayed)}
+.b-likely{background:color-mix(in srgb,var(--visited) 22%,transparent);color:light-dark(#9a4a14,#f5b27f)}
+.b-planned{background:color-mix(in srgb,var(--plan) 18%,transparent);color:var(--plan)}
+.acts{display:flex;gap:8px;margin-top:auto;padding-top:6px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:6px 12px;cursor:pointer;font-size:13px;font-weight:600;min-height:36px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.stops{font-size:13px;color:var(--mute);line-height:1.5}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+/* places */
+.cont{margin-bottom:24px}
+.cont h3{font:700 20px Fraunces,Georgia,serif;margin:0 0 8px}
+.ctry{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.ctry h4{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:10px}
+.ctry h4 span{color:var(--mute);font-weight:500;font-size:13px}
+.pl{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;padding:3px 0;border-top:1px dashed var(--line);cursor:pointer}
+.pl:first-of-type{border-top:0}
+.pl small{color:var(--mute);text-align:right}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+/* counties table */
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{font-size:12.5px;color:var(--mute);cursor:pointer;user-select:none;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--card)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--stayed)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+.prog{display:flex;align-items:center;gap:10px;font-size:14px}
+.prog .bar{flex:1;height:10px}
+.checks{columns:2 220px;font-size:13.5px;margin-top:8px}
+.checks label{display:flex;gap:7px;align-items:flex-start;break-inside:avoid;padding:2px 0;cursor:pointer}
+.checks input{accent-color:var(--accent);margin-top:3px}
+.checks .auto{color:var(--stayed);font-weight:600}
+details.card summary{cursor:pointer;font:700 18px/1.25 Fraunces,Georgia,serif;list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary .prog{font:400 14px Inter,sans-serif;margin-top:8px}
+.note{font-size:13px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);font-size:13px}
+@media (max-width:640px){.legend{display:none}#map{height:58vh}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>Travel <span>Atlas</span></h1>
+      <p class="lede">Everywhere I've been since 2017, from a week on the East Coast to two months backpacking Asia. Press play to watch the trips happen day by day, or click any country, state or county for the details.</p>
+    </div>
+    <a class="hub" href="https://zachzc3.github.io/">← All projects</a>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<main class="wrap">
+  <div class="mapcard">
+    <svg id="map" role="img" aria-label="Map of places visited">
+      <defs id="defs"></defs>
+      <g id="vp"><g id="base"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
+    </svg>
+    <div class="maptools">
+      <div class="seg" role="group" aria-label="Map">
+        <button id="mWorld" aria-pressed="true">World</button>
+        <button id="mReg" aria-pressed="false">Regions</button>
+        <button id="mUSA" aria-pressed="false">USA counties</button>
+      </div>
+      <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
+      <label class="chip"><input type="checkbox" id="oGhost"> Trips I didn't take</label>
+      <label class="chip"><input type="checkbox" id="oLikely" checked> Unconfirmed</label>
+      <label class="chip">Overlay <select id="oBucket" aria-label="Bucket-list overlay">
+        <option value="">None</option><option value="parks">National parks</option><option value="unesco">UNESCO &amp; wonders</option>
+        <option value="michelin">Michelin stars</option><option value="food">Top 101 food</option><option value="stadiums">NFL &amp; MLB stadiums</option>
+        <option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
+        <option value="americana">Peak Americana</option></select></label>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="zoomb"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zre" aria-label="Reset view">⟲</button></div>
+    <div id="info" role="dialog" aria-live="polite"><button class="x" aria-label="Close">×</button><div id="infob"></div></div>
+  </div>
+  <div class="player">
+    <button id="play" aria-label="Play">▶</button>
+    <div class="now"><b id="nowDate">Press play</b><span id="nowWhere">Watch every trip since 2017 unfold on the map</span></div>
+    <input type="range" id="scrub" min="0" max="100" step="0.01" value="0" aria-label="Timeline">
+    <div class="pc">
+      <div class="seg" role="group" aria-label="Speed"><button data-sp="0.5" aria-pressed="false">½×</button><button data-sp="1" aria-pressed="true">1×</button><button data-sp="3" aria-pressed="false">3×</button></div>
+      <label class="chip"><input type="checkbox" id="skip" checked> Skip time at home</label>
+    </div>
+    <div class="counter" id="counter"></div>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="calendar" aria-selected="true">Calendar</button>
+    <button role="tab" data-tab="trips" aria-selected="false">Trips</button>
+    <button role="tab" data-tab="places" aria-selected="false">Places</button>
+    <button role="tab" data-tab="counties" aria-selected="false">Counties &amp; Regions</button>
+    <button role="tab" data-tab="bucket" aria-selected="false">Bucket List</button>
+    <button role="tab" data-tab="ideas" aria-selected="false">Ideas</button>
+  </nav>
+
+  <section class="pane" id="p-calendar">
+    <h2>Every day on the road</h2>
+    <p class="sub">Each square is a day, colored by trip. Lighter squares are days at home, at school or in London. Click any day to jump the map there, or click a trip below to replay just that trip.</p>
+    <div id="cal"></div>
+    <div class="triplegend" id="triplegend"></div>
+  </section>
+
+  <section class="pane" id="p-trips" hidden>
+    <h2>Trips</h2>
+    <p class="sub">Every trip in the folders, newest first. "Unconfirmed" means the notes have real flights and prices but nothing proves the trip happened; edit <code>js/data.js</code> to confirm or remove it.</p>
+    <div class="filters" id="tripFilters"></div>
+    <div class="grid" id="tripGrid"></div>
+  </section>
+
+  <section class="pane" id="p-places" hidden>
+    <h2>Places</h2>
+    <p class="sub">Every city and town, grouped by continent and country. Click one to find it on the map.</p>
+    <div id="placeList"></div>
+  </section>
+
+  <section class="pane" id="p-counties" hidden>
+    <h2>Counties &amp; states</h2>
+    <p class="sub">A county counts once a stop in it is on the map. Like county-collecting sites, it's more fun to log every county you drive through: turn on <b>Edit counties</b>, then click counties on the USA map to cycle through passed through, visited, stayed and lived.</p>
+    <div class="filters">
+      <button class="btn" id="editC" aria-pressed="false">Edit counties</button>
+      <button class="btn" id="copyC">Copy for data.js</button>
+      <button class="btn" id="resetC">Clear my edits</button>
+      <span class="note" id="editNote"></span>
+    </div>
+    <div class="two">
+      <div id="cSummary"></div>
+      <div><table id="stateTable"></table></div>
+    </div>
+    <h2 style="margin-top:36px">States &amp; provinces worldwide</h2>
+    <p class="sub">The same idea for the whole world, using the 4,596 first-level regions (states, provinces, prefectures, counties) and the district layers from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a>. Click a country to zoom to it, or open its districts where finer data exists.</p>
+    <div id="regionTable"></div>
+  </section>
+
+  <section class="pane" id="p-bucket" hidden>
+    <h2>Bucket list</h2>
+    <p class="sub">Lists from the Bucket List folder. Checks are saved in this browser. To make them permanent, add them to <code>BUCKET_DONE</code> in <code>js/data.js</code>. Use the map's Overlay menu to see any list on the map.</p>
+    <div class="grid" id="bucketGrid"></div>
+  </section>
+
+  <section class="pane" id="p-ideas" hidden>
+    <h2>Ideas &amp; trips that never happened</h2>
+    <p class="sub">Road trips sketched out but not driven yet, and trips that were fully priced and then dropped. Click one to draw it on the map.</p>
+    <div class="grid" id="ideaGrid"></div>
+  </section>
+</main>
+<footer class="wrap">Built from my own trip-planning maps, schedules and spreadsheets. Map data: Natural Earth and the US Census Bureau (via world-atlas and us-atlas); world regions and districts from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a> (Natural Earth and geoBoundaries, CC BY 4.0).</footer>
+<div id="tip"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script src="js/data.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>
