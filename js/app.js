@@ -677,7 +677,9 @@ function fitTrip(t, dur) {
 let curT = 0, playing = false, started = false, speed = 1, lastTs = 0, camTrip = undefined, stopAt = null, lastRevealN = -1;
 const scrub = $("#scrub");
 const lower48 = () => ({ type: "FeatureCollection", features: states.filter(f => +f.id <= 56 && !["02", "15"].includes(f.id)) });
-const VIEWS = { usa: () => zoomToBounds(path.bounds(lower48()), 40, 3.3), europe: () => fitPts([{ lon: -11, lat: 35 }, { lon: 32, lat: 61 }], 700), asia: () => fitPts([{ lon: 66, lat: -9 }, { lon: 146, lat: 50 }], 700) };
+const VIEWS = { usa: () => zoomToBounds(path.bounds(lower48()), 40, 3.3), europe: () => fitPts([{ lon: -11, lat: 35 }, { lon: 32, lat: 61 }], 700), asia: () => fitPts([{ lon: 66, lat: -9 }, { lon: 146, lat: 50 }], 700),
+  namerica: () => fitPts([{ lon: -165, lat: 8 }, { lon: -52, lat: 72 }], 700), samerica: () => fitPts([{ lon: -82, lat: -55 }, { lon: -34, lat: 12 }], 700),
+  africa: () => fitPts([{ lon: -18, lat: -35 }, { lon: 52, lat: 37 }], 700), oceania: () => fitPts([{ lon: 112, lat: -47 }, { lon: 180, lat: 0 }], 700) };
 function statsScoped() {
   const [label, inS] = SCOPES[scope];
   const ps = PLACES.filter(p => shown(p) && inS(p.c)), conf = ps.filter(p => p.st === "visited");
@@ -698,7 +700,7 @@ function statsScoped() {
     const pop = d3.sum(names, n => CTRY[n][0]), popB = d3.sum(been, n => CTRY[n][0]);
     const prov = provinces ? provinces.filter(f => provLevel.has(f.p.id) && inS(f.p.c)).length : "…";
     h = box(been.length, "countries", been.length > beenC.size ? `<small>of ${names.length} · incl. ${been.length - beenC.size} unconfirmed</small>` : `<small>of ${names.length}</small>`) + box(prov, "states &amp; provinces") + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
-      box(popB > 1e9 ? (popB / 1e9).toFixed(2) + "B" : Math.round(popB / 1e6) + "M", "people live in those countries", `<small>${pop ? Math.round(popB / pop * 100) : 0}% of ${label === "Asia" ? "Asians" : "Europeans"}</small>`);
+      box(popB > 1e9 ? (popB / 1e9).toFixed(2) + "B" : Math.round(popB / 1e6) + "M", "people live in those countries", `<small>${pop ? Math.round(popB / pop * 100) : 0}% of ${label}'s people</small>`);
   }
   h += box(trips.length, "trips", "<small>with a stop here</small>") + box(nights.size, "nights here", "<small>on dated trips</small>");
   $("#stats").innerHTML = `<div class="scopehd">${label}<a href="#" id="scopeAll">see the whole world</a></div>` + h;
@@ -707,7 +709,7 @@ function statsScoped() {
 function setScope(m) { scope = SCOPES[m] ? m : "world"; $$("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === scope)); stats(); }
 function setMode(m) {
   setScope(m);
-  if (globe) { if (m === "world") spinTo(-96, 30, 1); else if (m === "usa") spinTo(-97, 39, 3.2); else if (m === "europe") spinTo(12, 50, 3.5); else if (m === "asia") spinTo(105, 22, 2.2); return; }
+  if (globe) { if (m === "world") spinTo(-96, 30, 1); else if (m === "usa") spinTo(-97, 39, 3.2); else if (m === "europe") spinTo(12, 50, 3.5); else if (m === "asia") spinTo(105, 22, 2.2); else if (m === "namerica") spinTo(-100, 45, 1.6); else if (m === "samerica") spinTo(-60, -18, 1.8); else if (m === "africa") spinTo(18, 3, 1.6); else if (m === "oceania") spinTo(145, -25, 1.9); return; }
   if (m === "world") svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
   else if (VIEWS[m]) VIEWS[m]();
 }
@@ -837,7 +839,9 @@ function playTrip(t) {
 
 /* ---------- stats ---------- */
 let scope = "world";
-const SCOPES = { world: ["The world", () => true], usa: ["The USA", c => c === US], europe: ["Europe", c => (CTRY[c] ? CTRY[c][1] : CONTINENT[c]) === "Europe"], asia: ["Asia", c => (CTRY[c] ? CTRY[c][1] : CONTINENT[c]) === "Asia"] };
+const SCOPES = { world: ["The world", () => true], usa: ["The USA", c => c === US], };
+const contOf = c => CTRY[c] ? CTRY[c][1] : CONTINENT[c];
+[["namerica", "North America"], ["samerica", "South America"], ["europe", "Europe"], ["africa", "Africa"], ["asia", "Asia"], ["oceania", "Oceania"]].forEach(([k, n]) => SCOPES[k] = [n, c => contOf(c) === n]);
 function stats() {
   if (scope !== "world") return statsScoped();
   const ps = PLACES.filter(shown), conf = PLACES.filter(p => p.st === "visited");
