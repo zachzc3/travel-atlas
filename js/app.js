@@ -28,6 +28,14 @@ const stOf = (s, t) => s.st || t.status;
 const okSt = st => st === "visited" || (st === "likely" && opt.likely);
 
 /* ---------- derive places ---------- */
+const BUILTIN = TRIPS.length;
+function mergeMyTrips() {
+  TRIPS.splice(BUILTIN);
+  const local = store.get("trips", []), ids = new Set(local.map(t => t.id));
+  TRIPS.push(...(typeof MY_TRIPS !== "undefined" ? MY_TRIPS : []).filter(t => !ids.has(t.id)), ...local);
+  TRIPS.forEach((t, i) => { t.color = t.status === "planned" ? "var(--plan)" : PAL[i % PAL.length]; });
+}
+mergeMyTrips();
 TRIPS.forEach((t, i) => { t.color = t.status === "planned" ? "var(--plan)" : PAL[i % PAL.length]; });
 const today = Math.floor((Date.now() - T0) / DAY);
 function baseAt(d) {
@@ -295,6 +303,10 @@ function computeLevels() {
     const lvl = Math.max(o ? (o.lk ? 0 : o.lvl) : 0, end ? 2 : 1);
     countyLevel.set(id, { ...(o || { places: [] }), lvl, lk: false, hand: true, drive: true });
   }));
+  TRIPS.filter(t => okSt(t.status)).forEach(t => [...t.stops.map(s => s.cs), t.backCs].forEach(cs => (cs || []).forEach(id => {
+    const o = countyLevel.get(id);
+    if (!o || o.lk) countyLevel.set(id, { ...(o || { places: [] }), lvl: Math.max(1, o && !o.lk ? o.lvl : 0), lk: false, hand: true, drive: true });
+  })));
   const mine = store.get("counties", {});
   Object.entries(edits()).forEach(([id, l]) => {
     if (!l) countyLevel.delete(id);
@@ -305,7 +317,7 @@ function computeLevels() {
     if (!o.hand) return;
     const n = stateName(id); if (!n) return;
     const st = stateLv.get(n) || { lvl: 0, lk: true, places: [] };
-    st.lvl = Math.max(st.lvl, Math.min(o.lvl, 3)); st.lk = false; st.counties = (st.counties || 0) + 1; stateLv.set(n, st);
+    st.lvl = Math.max(st.lvl, o.lvl); st.lk = false; st.counties = (st.counties || 0) + 1; stateLv.set(n, st);
   });
 }
 
@@ -440,8 +452,11 @@ function drawRoutes() {
     const st = t.stops.filter(s => okSt(stOf(s, t)) && s.d0);
     if (!st.length) return;
     const b = tripHome(t, dayN(st[0].d0)), back = tripBack(t, dayN(st[st.length - 1].d1 || st[st.length - 1].d0) + 1);
-    g.append("path").attr("class", "route").attr("stroke", t.color).datum(t)
-      .attr("d", path({ type: "LineString", coordinates: [[b.lon, b.lat], ...st.map(s => [s.lon, s.lat]), [back.lon, back.lat]] }));
+    const coords = [[b.lon, b.lat]];
+    st.forEach(s => { if (s.p) coords.push(...s.p); coords.push([s.lon, s.lat]); });
+    if (t.backP) coords.push(...t.backP);
+    coords.push([back.lon, back.lat]);
+    g.append("path").attr("class", "route").attr("stroke", t.color).datum(t).attr("d", path({ type: "LineString", coordinates: coords }));
   });
 }
 let trailSel = null;
@@ -767,12 +782,13 @@ function renderTrips() {
     return `<article class="card"><h3><i style="background:${t.color}"></i>${esc(t.name)}</h3>
       <div class="meta"><span>${esc(tripDates(t))}</span><span>${uniq.length} stop${uniq.length > 1 ? "s" : ""}</span><span class="badge b-${st}">${st === "visited" ? "been" : st === "likely" ? "unconfirmed" : "didn't go"}</span>${lk ? '<span class="badge b-likely">some stops unconfirmed</span>' : ""}</div>
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
-      <div class="stops">${uniq.slice(0, 14).map(esc).join(" → ")}${uniq.length > 14 ? " …" : ""}</div>
+      <div class="stops">${t.mine || t.stops.some(s => s.by) ? t.stops.map(s => `${s.by ? `<span class="by" title="${esc(BY.find(b => b[0] === s.by)?.[1].slice(2) || "")}">${BY.find(b => b[0] === s.by)?.[1].slice(0, 2) || ""}</span>` : "→ "}${esc(s.n)}`).join(" ") : uniq.slice(0, 14).map(esc).join(" → ") + (uniq.length > 14 ? " …" : "")}</div>
       <div class="note">${esc(ctry.join(" · "))}</div>
-      <div class="acts">${t.status !== "planned" && t.stops.some(s => s.d0) ? `<button class="btn pri" data-play="${t.id}">▶ Replay trip</button>` : ""}<button class="btn" data-show="${t.id}">Show on map</button></div></article>`;
+      <div class="acts">${t.status !== "planned" && t.stops.some(s => s.d0) ? `<button class="btn pri" data-play="${t.id}">▶ Replay trip</button>` : ""}<button class="btn" data-show="${t.id}">Show on map</button>${t.mine ? `<button class="btn" data-edit="${t.id}">Edit</button>` : ""}</div></article>`;
   }).join("");
   $$("[data-play]").forEach(b => b.onclick = () => playTrip(TRIPS.find(t => t.id === b.dataset.play)));
   $$("[data-show]").forEach(b => b.onclick = () => showTrip(TRIPS.find(t => t.id === b.dataset.show)));
+  $$("[data-edit]").forEach(b => b.onclick = () => openTripForm(TRIPS.find(t => t.id === b.dataset.edit)));
 }
 function showTrip(t) {
   if (playing) pause(); started = false;
@@ -810,35 +826,58 @@ function renderPlaces() {
 /* ---------- drives: route between two places along the highway network ---------- */
 const ST_ABBR = { alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE", "district of columbia": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY" };
 const ABBR_ST = Object.fromEntries(Object.entries(ST_ABBR).map(([n, a]) => [a, n.replace(/\b\w/g, c => c.toUpperCase())]));
-let TOWNS = null, townsP = null, ROAD = null, NET = null, netP = null;
+let WTOWNS = [], TOWNS = null, townsP = null, ROAD = null, NET = null, netP = null;
 const loadNet = () => netP || (netP = d3.json("data/roadnet.json").then(n => (NET = n)));
-const loadTowns = () => townsP || (townsP = d3.json("data/towns.json").then(t => (TOWNS = t)));
+const loadTowns = () => townsP || (townsP = Promise.all([d3.json("data/towns.json"), d3.json("data/worldtowns.json").catch(() => [])]).then(([t, w]) => { TOWNS = t; WTOWNS = w; }));
+const countyAt = (lon, lat) => counties.find(c => inBB(c, { lat, lon }, 0) && d3.geoContains(c, [lon, lat]));
+const countryAt = (lon, lat) => (countries.find(c => d3.geoContains(c, [lon, lat])) || { properties: { name: "" } }).properties.name;
+function withRegion(r) { // fill in country and US state for a resolved place
+  if (!r.c) r.c = countryAt(r.lon, r.lat) || US;
+  if (r.c === US && !r.s) { const f = countyAt(r.lon, r.lat); r.s = f ? stateName(f.id) : ""; }
+  return r;
+}
 const allDrives = () => [...(typeof DRIVE_LOG !== "undefined" ? DRIVE_LOG : []), ...store.get("drives", [])];
 const norm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(st\.?|saint)\s/, "saint ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 function resolvePlace(text) {
   text = text.trim(); if (!text) return null;
+  const ll = text.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (ll) return withRegion({ name: text, lat: +ll[1], lon: +ll[2] });
+  const r = resolvePlace0(text); return r && withRegion(r);
+}
+function resolvePlace0(text) {
   let [name, st] = text.split(",").map(x => x.trim());
   if (!st) { // "Denver Colorado" / "Denver CO"
     const m = text.match(/^(.*?)\s+([A-Za-z]{2}|[A-Za-z ]+)$/);
     if (m) { const a = m[2].length === 2 ? m[2].toUpperCase() : ST_ABBR[m[2].toLowerCase().trim()]; if (a && ABBR_ST[a]) { name = m[1]; st = a; } }
-  } else st = st.length === 2 ? st.toUpperCase() : ST_ABBR[st.toLowerCase()] || st;
+  } else st = st.length === 2 && ABBR_ST[st.toUpperCase()] ? st.toUpperCase() : ST_ABBR[st.toLowerCase()] || st;
+  const ctry = st && !ABBR_ST[st] ? norm(st) : null;
   const q = norm(name);
   const cm = q.match(/^(.*) (county|parish|borough)$/);
-  if (cm) { const f = counties.find(c => norm(c.properties.name) === cm[1] && (!st || ST_ABBR[stateName(c.id).toLowerCase()] === st)); if (f) { const [lon, lat] = d3.geoCentroid(f); return { name: `${f.properties.name} County, ${ST_ABBR[stateName(f.id).toLowerCase()]}`, lat, lon }; } }
+  if (cm) { const f = counties.find(c => norm(c.properties.name) === cm[1] && (!st || ST_ABBR[stateName(c.id).toLowerCase()] === st)); if (f) { const [lon, lat] = d3.geoCentroid(f); return { name: `${f.properties.name} County, ${ST_ABBR[stateName(f.id).toLowerCase()]}`, lat, lon, c: US, s: stateName(f.id) }; } }
   const pick = list => list.length ? list.reduce((a, b) => (b[4] > a[4] ? b : a)) : null;
-  const inSt = TOWNS.filter(t => !st || t[1] === st);
-  const t = pick(inSt.filter(t => norm(t[0]) === q)) || pick(inSt.filter(t => norm(t[0]).startsWith(q)));
-  if (t) return { name: `${t[0]}, ${t[1]}`, lat: t[2], lon: t[3] };
-  const p = PLACES.find(p => norm(p.name) === q);
-  if (p) return { name: p.name, lat: p.lat, lon: p.lon };
-  const c = CITIES.find(c => norm(c[0]) === q);
-  return c ? { name: c[0], lat: c[1], lon: c[2] } : null;
+  const p = PLACES.find(p => norm(p.n) === q && (!ctry || norm(p.c) === ctry) && (!st || ctry || p.s === ABBR_ST[st]));
+  if (p) return { name: p.n, lat: p.lat, lon: p.lon, c: p.c, s: p.s };
+  const fromUS = t => ({ name: t[0], lat: t[2], lon: t[3], c: US, s: ABBR_ST[t[1]] });
+  const fromW = t => ({ name: t[0], lat: t[2], lon: t[3], c: t[1] });
+  if (!ctry) {
+    const inSt = TOWNS.filter(t => !st || t[1] === st);
+    const t = pick(inSt.filter(t => norm(t[0]) === q)), w = st ? null : pick(WTOWNS.filter(t => norm(t[0]) === q));
+    if (t && (!w || t[4] >= w[4])) return fromUS(t); if (w) return fromW(w);
+  }
+  const wt = pick(WTOWNS.filter(t => norm(t[0]) === q && (!ctry || norm(t[1]).startsWith(ctry))));
+  if (wt) return fromW(wt);
+  const c = CITIES.find(c => norm(c[0]) === q && (!ctry || norm(c[3]).startsWith(ctry)));
+  if (c) return { name: c[0], lat: c[1], lon: c[2], c: c[3] };
+  const t2 = !ctry && pick(TOWNS.filter(t => (!st || t[1] === st) && norm(t[0]).startsWith(q)));
+  return t2 ? fromUS(t2) : null;
 }
 function suggest(input) {
   const q = norm(input.value.split(",")[0]); const box = $("#" + input.dataset.sug);
   if (!TOWNS || q.length < 2) { box.innerHTML = ""; return; }
-  const hits = TOWNS.filter(t => norm(t[0]).startsWith(q)).slice(0, 7);
-  box.innerHTML = hits.map(t => `<button type="button" data-v="${esc(t[0])}, ${t[1]}">${esc(t[0])}, ${t[1]} <span class="note">${d3.format(".2~s")(t[4])}</span></button>`).join("");
+  const mine = PLACES.filter(p => norm(p.n).startsWith(q)).slice(0, 3).map(p => [p.n, p.c === US ? ST_ABBR[(p.s || "").toLowerCase()] || p.s : p.c, 0, 0, 0, true]);
+  const hits = [...mine, ...[...TOWNS.filter(t => norm(t[0]).startsWith(q)).slice(0, 8), ...(input.dataset.us ? [] : WTOWNS.filter(t => norm(t[0]).startsWith(q)).slice(0, 8))].sort((a, b) => b[4] - a[4])]
+    .filter((t, i, a) => a.findIndex(u => u[0] === t[0] && u[1] === t[1]) === i).slice(0, 8);
+  box.innerHTML = hits.map(t => `<button type="button" data-v="${esc(t[0])}, ${esc(t[1])}">${esc(t[0])}, ${esc(t[1])} <span class="note">${t[5] ? "been" : d3.format(".2~s")(t[4])}</span></button>`).join("");
   box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); input.value = b.dataset.v; box.innerHTML = ""; });
 }
 // graph from data/roadnet.json: vertices snapped to ~1 km; faster road classes preferred; loose ends joined to the nearest road within ~8 km
@@ -940,13 +979,88 @@ function drawDrives() {
     .on("mousemove", (e, d) => showTip(e, `<b>Drive: ${esc(d.from)} → ${esc(d.to)}</b><br>${d.mi} mi · ${d.c.length} counties`)).on("mouseleave", hideTip);
 }
 $("#addDrive").onclick = addDrive;
-["dFrom", "dVia", "dTo"].forEach(id => { const el = $("#" + id); el.onfocus = () => loadTowns(); el.oninput = () => suggest(el); el.onblur = () => setTimeout(() => ($("#" + el.dataset.sug).innerHTML = ""), 150); el.onkeydown = e => { if (e.key === "Enter") addDrive(); }; });
+["dFrom", "dVia", "dTo"].forEach(id => { const el = $("#" + id); el.dataset.us = 1; el.onfocus = () => loadTowns(); el.oninput = () => suggest(el); el.onblur = () => setTimeout(() => ($("#" + el.dataset.sug).innerHTML = ""), 150); el.onkeydown = e => { if (e.key === "Enter") addDrive(); }; });
+
+/* ---------- trip builder ---------- */
+const BY = [["drive", "🚗 Drove"], ["fly", "✈ Flew"], ["train", "🚆 Train"], ["bus", "🚌 Bus"], ["boat", "⛴ Boat"]];
+const KINDS = [["trip", "Trip"], ["family", "Family"], ["football", "Football"], ["sports", "Sports"], ["study", "Study abroad"]];
+let editingTrip = null;
+function stopRow(s = {}) {
+  const row = document.createElement("div"); row.className = "tstop";
+  row.innerHTML = `<span class="tnum"></span>
+    <span class="ac"><input class="tp" placeholder="Place, e.g. Nashville, TN" value="${esc(s.q || s.n && (s.n + (s.c === US && s.s ? ", " + (ST_ABBR[s.s.toLowerCase()] || s.s) : s.c && s.c !== US ? ", " + s.c : "")) || "")}" autocomplete="off"><span class="sug"></span></span>
+    <select class="tby" title="How I got here">${BY.map(([v, l]) => `<option value="${v}"${(s.by || "drive") === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <input class="td0" type="date" title="Arrived" value="${s.d0 || ""}"><input class="td1" type="date" title="Left" value="${s.d1 || ""}">
+    <select class="tlv" title="How long">${[["passed", "Passed through"], ["visited", "Visited"], ["stayed", "Stayed the night"]].map(([v, l]) => `<option value="${v}"${(s.lvl || "visited") === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <span class="tmv"><button type="button" class="tup" title="Move up">↑</button><button type="button" class="tdn" title="Move down">↓</button><button type="button" class="trm" title="Remove stop">✕</button></span>`;
+  const inp = row.querySelector(".tp"), box = row.querySelector(".sug");
+  box.id = "sg" + Math.random().toString(36).slice(2); inp.dataset.sug = box.id;
+  inp.onfocus = () => loadTowns(); inp.oninput = () => suggest(inp); inp.onblur = () => setTimeout(() => (box.innerHTML = ""), 150);
+  row.querySelector(".tup").onclick = () => { row.previousElementSibling && row.parentNode.insertBefore(row, row.previousElementSibling); numberStops(); };
+  row.querySelector(".tdn").onclick = () => { row.nextElementSibling && row.parentNode.insertBefore(row.nextElementSibling, row); numberStops(); };
+  row.querySelector(".trm").onclick = () => { row.remove(); numberStops(); };
+  row.querySelector(".td0").onchange = e => { const d1 = row.querySelector(".td1"); if (!d1.value || d1.value < e.target.value) d1.value = e.target.value; const nx = row.nextElementSibling?.querySelector(".td0"); if (nx && !nx.value) nx.value = d1.value; };
+  return row;
+}
+function numberStops() { $$("#tStops .tstop").forEach((r, i) => (r.querySelector(".tnum").textContent = i + 1)); }
+function openTripForm(t) {
+  editingTrip = t || null;
+  $("#tName").value = t ? t.name : ""; $("#tKind").value = t ? t.kind : "trip"; $("#tNote").value = t ? t.note || "" : "";
+  $("#tFrom").innerHTML = `<option value="">Home at the time</option>` + [...new Set(BASES.map(b => b.n))].map(n => `<option${t && t.from === n ? " selected" : ""}>${esc(n)}</option>`).join("");
+  $("#tBack").value = t ? t.backBy || "drive" : "drive";
+  $("#tStops").innerHTML = ""; (t ? t.stops : [{}, {}]).forEach(s => $("#tStops").append(stopRow(s))); numberStops();
+  $("#tMsg").textContent = ""; $("#tDel").hidden = !t; $("#tripTitle").textContent = t ? "Edit trip" : "Add a trip";
+  $("#tripDlg").showModal(); loadTowns();
+}
+async function saveTrip() {
+  const msg = $("#tMsg"), rows = $$("#tStops .tstop");
+  const raw = rows.map(r => ({ q: r.querySelector(".tp").value.trim(), by: r.querySelector(".tby").value, d0: r.querySelector(".td0").value || null, d1: r.querySelector(".td1").value || null, lvl: r.querySelector(".tlv").value })).filter(s => s.q);
+  if (!raw.length) { msg.textContent = "Add at least one place."; return; }
+  msg.textContent = "Looking up places…";
+  await loadTowns();
+  const res = raw.map(s => resolvePlace(s.q)), bad = raw.filter((s, i) => !res[i]);
+  if (bad.length) { msg.textContent = `Couldn't find ${bad.map(b => `"${b.q}"`).join(", ")}. Try "Town, ST", "Town, Country" or "lat, lon".`; return; }
+  const from = $("#tFrom").value, d0 = raw.find(s => s.d0)?.d0;
+  const home = from ? baseByName(from) : baseAt(d0 ? dayN(d0) - 1 : today);
+  const needRoad = raw.some(s => s.by === "drive") || $("#tBack").value === "drive";
+  if (needRoad) { msg.textContent = "Routing the drives…"; await loadNet(); if (!ROAD) buildRoad(); }
+  const simp = pts => pts.filter((p, i) => i % 2 === 0).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+  const stops = raw.map((s, i) => {
+    const r = res[i], prev = i ? res[i - 1] : { lat: home.lat, lon: home.lon };
+    const st = { n: r.name.replace(/,.*$/, ""), lat: +r.lat.toFixed(4), lon: +r.lon.toFixed(4), c: r.c, d0: s.d0, d1: s.d1 || s.d0, lvl: s.lvl, by: s.by };
+    if (r.s) st.s = r.s;
+    if (s.by === "drive") { const pts = route(prev, r); st.p = simp(pts.slice(1, -1)); st.cs = countiesAlong(pts); st.mi = Math.round(d3.sum(d3.pairs(pts), ([a, b]) => d3.geoDistance(a, b)) * MI); }
+    return st;
+  });
+  const t = { id: editingTrip ? editingTrip.id : "my-" + Date.now().toString(36), name: $("#tName").value.trim() || `${stops[0].n}${stops.length > 1 ? " to " + stops[stops.length - 1].n : ""}`,
+    year: d0 ? +d0.slice(0, 4) : new Date().getFullYear(), kind: $("#tKind").value, status: "visited", note: $("#tNote").value.trim(), stops, mine: true };
+  if (from) t.from = from;
+  t.backBy = $("#tBack").value;
+  if (t.backBy === "drive") { const last = res[res.length - 1], pts = route(last, home); t.backP = simp(pts.slice(1, -1)); t.backCs = countiesAlong(pts); }
+  const all = store.get("trips", []).filter(x => x.id !== t.id);
+  store.set("trips", [...all, t]);
+  $("#tripDlg").close();
+  mergeMyTrips(); refresh(); drawRoutes();
+  const drove = d3.sum(stops, s => s.mi || 0);
+  flash(`Saved "${t.name}": ${stops.length} stop${stops.length > 1 ? "s" : ""}${drove ? `, ${drove} mi driven` : ""}. It's on the map, calendar and Trips tab.`);
+  showTrip(TRIPS.find(x => x.id === t.id));
+}
+function deleteTrip() {
+  if (!editingTrip || !confirm(`Delete "${editingTrip.name}" from this browser?`)) return;
+  store.set("trips", store.get("trips", []).filter(x => x.id !== editingTrip.id));
+  $("#tripDlg").close(); mergeMyTrips(); refresh(); drawRoutes(); flash("Trip deleted.");
+}
+function flash(t) { const f = $("#flash"); f.textContent = t; f.hidden = false; clearTimeout(f._t); f._t = setTimeout(() => (f.hidden = true), 6000); }
+$("#tAdd").onclick = () => { $("#tStops").append(stopRow({ d0: $$("#tStops .td1").pop()?.value || "" })); numberStops(); };
+$("#tSave").onclick = saveTrip; $("#tDel").onclick = deleteTrip; $("#tCancel").onclick = () => $("#tripDlg").close();
+$$(".addTrip").forEach(b => b.onclick = () => openTripForm());
+$("#tKind").innerHTML = KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
 
 /* ---------- counties tab ---------- */
 let editing = false, sortKey = "pct", sortDir = -1;
 let painting = false, brush = 2, undoStack = [], refreshT = null;
 addEventListener("pointerup", () => { painting = false; });
-const changeCount = () => Object.keys(store.get("counties", {})).length + Object.keys(store.get("regions", {})).length + store.get("drives", []).length;
+const changeCount = () => Object.keys(store.get("counties", {})).length + Object.keys(store.get("regions", {})).length + store.get("drives", []).length + store.get("trips", []).length;
 function baselineOf(kind, id) {
   const log = kind === "counties" ? COUNTY_LOG : (typeof REGION_LOG !== "undefined" ? REGION_LOG : {});
   const a = kind === "counties" ? countyAuto.get(id) : provAuto.get(id);
@@ -1011,7 +1125,7 @@ function saveDialog() {
 }
 function logText() {
   const sortObj = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort());
-  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";";
+  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";\nconst MY_TRIPS = " + JSON.stringify(TRIPS.slice(BUILTIN).map(({ color, ...t }) => t)) + ";";
 }
 function copyLog() {
   const t = logText();
