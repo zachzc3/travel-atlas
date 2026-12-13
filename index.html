@@ -50,6 +50,11 @@ h1 span{color:var(--accent)}
 .lvl1{fill:var(--passed)}.lvl2{fill:var(--visited)}.lvl3{fill:var(--stayed)}.lvl4{fill:var(--lived)}
 .lk.lvl1{fill:url(#h1)}.lk.lvl2{fill:url(#h2)}.lk.lvl3{fill:url(#h3)}.lk.lvl4{fill:url(#h4)}
 .country:hover,.county:hover,.state:hover{stroke:var(--ink);stroke-width:1.2px}
+.hwy{fill:none;stroke:#2f5d9a;stroke-width:1.3px;vector-effect:non-scaling-stroke;stroke-opacity:.75;stroke-linecap:round}
+.hwy.minor{stroke-width:.8px;stroke-opacity:.45;pointer-events:none}
+.hwy.ist:hover{stroke:var(--accent);stroke-width:3px;stroke-opacity:1}
+.county.vk{stroke:var(--accent);stroke-width:1.1px}
+.city{stroke:var(--card);stroke-width:.5px;vector-effect:non-scaling-stroke}
 .route{fill:none;stroke-width:1.6px;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:.85;pointer-events:none}
 .ghost{fill:none;stroke:var(--plan);stroke-width:1.4px;stroke-dasharray:4 4;vector-effect:non-scaling-stroke;pointer-events:none}
 .place{stroke:var(--card);vector-effect:non-scaling-stroke;stroke-width:1px;cursor:pointer}
@@ -176,7 +181,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
   <div class="mapcard">
     <svg id="map" role="img" aria-label="Map of places visited">
       <defs id="defs"></defs>
-      <g id="vp"><g id="base"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
+      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
     </svg>
     <div class="maptools">
       <div class="seg" role="group" aria-label="Map">
@@ -187,6 +192,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
       <label class="chip"><input type="checkbox" id="oGhost"> Trips I didn't take</label>
       <label class="chip"><input type="checkbox" id="oLikely" checked> Unconfirmed</label>
+      <label class="chip"><input type="checkbox" id="oHwy"> Highways</label>
+      <label class="chip"><input type="checkbox" id="oPop"> Population</label>
       <label class="chip">Overlay <select id="oBucket" aria-label="Bucket-list overlay">
         <option value="">None</option><option value="parks">National parks</option><option value="unesco">UNESCO &amp; wonders</option>
         <option value="michelin">Michelin stars</option><option value="food">Top 101 food</option><option value="stadiums">NFL &amp; MLB stadiums</option>
@@ -267,12 +274,12 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <div class="grid" id="ideaGrid"></div>
   </section>
 </main>
-<footer class="wrap">Built from my own trip-planning maps, schedules and spreadsheets. Map data: Natural Earth and the US Census Bureau (via world-atlas and us-atlas); world regions and districts from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a> (Natural Earth and geoBoundaries, CC BY 4.0).</footer>
+<footer class="wrap">Built from my own trip-planning maps, schedules and spreadsheets, plus my mob-rule county map. Population: US Census Bureau Vintage 2024 county estimates and Natural Earth populated places. Highways: Natural Earth roads. Map data: Natural Earth and the US Census Bureau (via world-atlas and us-atlas); world regions and districts from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a> (Natural Earth and geoBoundaries, CC BY 4.0).</footer>
 <div id="tip"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-<script src="js/data.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>
