@@ -72,9 +72,21 @@ h1 span{color:var(--accent)}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
 .chip input{accent-color:var(--accent);margin:0}
 .chip select{border:0;background:none;font-weight:600;font-size:13px;cursor:pointer}
-.editbtn{position:absolute;top:10px;right:10px;color:var(--ink);font-size:14px}
+.editbtn{color:var(--ink)}
+.tb-gap{flex:1}
+.lake{fill:var(--ocean);stroke:var(--border);stroke-width:.4px;vector-effect:non-scaling-stroke;pointer-events:none}
+.globe-edge{fill:none;stroke:var(--border);stroke-width:1.2px;pointer-events:none}
+#map.globe{cursor:grab}#map.globe:active{cursor:grabbing}
+#globeBtn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.stamp{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stamp img{width:44px;height:30px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px var(--line);flex:none;background:var(--bg)}
+.stamp b{display:block;font-size:14px}.stamp small{color:var(--mute);font-size:12px}
+.pph{margin:26px 0 10px;font-size:18px}.pph .note{font:500 13px Inter;margin-left:6px}
+.stats.pp{margin:6px 0 4px}.stat small{display:block;color:var(--mute);font-size:12px;font-weight:500}
+.cat{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:0 8px}
 .editbtn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
-#editbar{position:absolute;top:54px;left:10px;right:10px;max-width:760px;background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;display:grid;gap:8px;box-shadow:0 12px 30px -18px #0008;z-index:2}
+#editbar{position:absolute;top:var(--tb,54px);left:10px;right:10px;max-width:760px;background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;display:grid;gap:8px;box-shadow:0 12px 30px -18px #0008;z-index:2}
 #editbar[hidden]{display:none}
 .eb-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 #brush button{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
@@ -101,7 +113,7 @@ h1 span{color:var(--accent)}
 .drive{fill:none;stroke:var(--accent);stroke-width:2.2px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;cursor:pointer}
 #editMsg{color:var(--ink);font-weight:600}
 .county.prov.inc{fill:color-mix(in srgb,var(--visited) 16%,var(--land))}
-.lvlnote{position:absolute;left:12px;top:58px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--card) 85%,transparent);padding:3px 9px;border-radius:999px;pointer-events:none}
+.lvlnote{position:absolute;left:12px;top:var(--tb,58px);font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--card) 85%,transparent);padding:3px 9px;border-radius:999px;pointer-events:none}
 .zoomb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px}
 .zoomb button{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;font-weight:700}
 .legend{position:absolute;left:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:3px}
@@ -215,7 +227,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     </svg>
     <div class="maptools">
       <div class="seg" role="group" aria-label="Jump to">
-        <button data-view="world">World</button><button data-view="usa">USA</button><button data-view="europe">Europe</button><button data-view="asia">Asia</button>
+        <button id="globeBtn" aria-pressed="false" title="Spin the globe">🌐 Globe</button><button data-view="world">World</button><button data-view="usa">USA</button><button data-view="europe">Europe</button><button data-view="asia">Asia</button>
       </div>
       <label class="chip"><input type="checkbox" id="oStates" checked> US states</label>
       <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
@@ -228,11 +240,13 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
         <option value="michelin">Michelin stars</option><option value="food">Top 101 food</option><option value="stadiums">NFL &amp; MLB stadiums</option>
         <option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
         <option value="americana">Peak Americana</option></select></label>
+      <span class="tb-gap"></span>
+      <button class="chip addTrip">＋ Add trip</button>
+      <button class="chip editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
     </div>
-    <button class="chip editbtn addTrip" style="right:96px">＋ Add trip</button>
-    <button class="chip editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
+
     <div id="editbar" hidden>
-      <div class="eb-row"><b>Editing <span id="editWhat">counties</span></b><span class="note">Click or drag to paint · Shift-drag to pan · Ctrl+Z to undo</span></div>
+      <div class="eb-row"><b>Editing <span id="editWhat">counties</span></b><span class="note">Click or drag to paint · Right-drag to move the map · Ctrl+Z to undo</span></div>
       <div class="eb-row">
         <div class="seg" id="brush" role="group" aria-label="Paint with">
           <button data-l="4"><i class="sw" style="background:var(--lived)"></i>Lived</button>
@@ -277,6 +291,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <button role="tab" data-tab="places" aria-selected="false">Places</button>
     <button role="tab" data-tab="counties" aria-selected="false">Coverage</button>
     <button role="tab" data-tab="bucket" aria-selected="false">Bucket List</button>
+    <button role="tab" data-tab="passport" aria-selected="false">Passport</button>
     <button role="tab" data-tab="ideas" aria-selected="false">Ideas</button>
   </nav>
 
@@ -291,7 +306,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <h2>Trips</h2>
     <p class="sub">Every trip in the folders, newest first. "Unconfirmed" means the notes have real flights and prices but nothing proves the trip happened; edit <code>js/data.js</code> to confirm or remove it.</p>
     <div class="filters" id="tripFilters"></div>
-    <p><button class="btn pri addTrip">＋ Add a trip</button> <span class="note">List the places in the order you went and how you got to each; drives follow the highways and count every county on the way.</span></p>
+    <p><button class="btn pri addTrip">＋ Add a trip</button> <button class="btn freshBtn">Start fresh…</button> <span class="note">List the places in the order you went and how you got to each; drives follow the highways and count every county on the way.</span></p>
     <div class="grid" id="tripGrid"></div>
   </section>
 
@@ -334,6 +349,11 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <div class="grid" id="bucketGrid"></div>
   </section>
 
+  <section class="pane" id="p-passport" hidden>
+    <h2>Passport</h2>
+    <p class="sub">Every country and state I've been to, by continent, with the share of people who live in them (Natural Earth and Census population estimates). Flags from flagcdn.com.</p>
+    <div id="passport"></div>
+  </section>
   <section class="pane" id="p-ideas" hidden>
     <h2>Ideas &amp; trips that never happened</h2>
     <p class="sub">Road trips sketched out but not driven yet, and trips that were fully priced and then dropped. Click one to draw it on the map.</p>
@@ -358,7 +378,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-<script src="js/data.js?v=5"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/data.js?v=6"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>

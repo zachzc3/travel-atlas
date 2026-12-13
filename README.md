@@ -8,6 +8,9 @@ Everywhere I've been since 2017, as an interactive atlas: <https://zachzc3.githu
 - **Regions**: the 4,596 states, provinces and prefectures worldwide, with district drill-downs for 14 countries, loaded from [Alt History Atlas](https://zachzc3.github.io/alt-history-atlas/).
 - **US counties**, county-collector style: counties come from stops automatically, and Edit mode lets you log drive-throughs by hand.
 - **One zoomable world map**: countries at first; zoom in for states and provinces worldwide (alt-history-atlas), then US counties and, for the 14 countries alt-history-atlas has them for, districts (loaded automatically for the country you're zoomed into). Jump buttons for World, USA, Europe and Asia; "US states" overlay splits the US on the world view.
+- **🌐 Globe**: drag to spin, scroll to zoom; the jump buttons spin to each region.
+- **Passport** tab: flags of every country (by continent) and US state I've been to, with how many people live in them.
+- **Start fresh** (Trips tab): hides the built-in trips and logs so trips can be entered from scratch; the same button brings them back. Trips take a category (Family, Sports, Education, Work… or a new one).
 - **By continent** (Coverage tab): countries visited, share of each continent's people living in them, and cities over 300k I've been near.
 - **Layers**: Highways (US Interstates, US highways and major highways worldwide) and Population (US county population shading with my counties outlined, plus world cities over 300k sized by population). Stats include the share of Americans who live in a county I've been to.
 - **Metro areas**: all 387 US metros by 2024 population, been vs. missing (any county counts), with the share of each metro's people reached, plus the total population of every county I've been to.
@@ -24,7 +27,7 @@ Everything lives in `js/data.js`: trips, stops, dates and the bases trips start 
 
 Counties and regions you log on the site are saved in your browser. Use **Copy for data.js** on the Counties tab to make them permanent.
 
-`data/bucket.json` is built from the Google My Maps exports by `scripts/build_bucket.py`; `data/highways.json`, `data/population.json` and `data/cities.json` by `scripts/build_overlays.py`; `data/metros.json` by `scripts/build_metros.py`; `data/countries.json` (population and continent) by `scripts/build_countries.py`; `data/towns.json` (US places with 1,000+ people, Census gazetteer + 2024 estimates) by `scripts/build_towns.py` (which also writes `data/worldtowns.json` from Natural Earth places).
+`data/bucket.json` is built from the Google My Maps exports by `scripts/build_bucket.py`; `data/highways.json`, `data/population.json` and `data/cities.json` by `scripts/build_overlays.py`; `data/metros.json` by `scripts/build_metros.py`; `data/countries.json` (population and continent) by `scripts/build_countries.py`; `data/lakes.json` (large lakes, drawn as water over every fill) by `scripts/build_lakes.py`; `data/towns.json` (US places with 1,000+ people, Census gazetteer + 2024 estimates) by `scripts/build_towns.py` (which also writes `data/worldtowns.json` from Natural Earth places).
 
 The county log in `js/data.js` was seeded from my mob-rule county map image (Visited, Slept At, Lived At), read automatically, so a few small counties may be off.
 

@@ -13,8 +13,10 @@ const geoMi = (a, b) => d3.geoDistance([a.lon, a.lat], [b.lon, b.lat]) * MI;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("ta." + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem("ta." + k, JSON.stringify(v)) };
 
+const fresh = () => store.get("fresh", typeof FRESH !== "undefined" && FRESH);
+const LOG_C = () => fresh() ? {} : COUNTY_LOG, LOG_R = () => fresh() || typeof REGION_LOG === "undefined" ? {} : REGION_LOG, LOG_D = () => fresh() || typeof DRIVE_LOG === "undefined" ? [] : DRIVE_LOG;
 const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false, states: true };
-let CTRY = {}, POP = {}, CITIES = [], HWY = null, hwyP = null, METROS = [];
+let LAKES = null, CTRY = {}, POP = {}, CITIES = [], HWY = null, hwyP = null, METROS = [];
 let metroFilter = { top: 100, show: "all" };
 function metroStats() {
   return METROS.map((m, i) => {
@@ -28,9 +30,10 @@ const stOf = (s, t) => s.st || t.status;
 const okSt = st => st === "visited" || (st === "likely" && opt.likely);
 
 /* ---------- derive places ---------- */
-const BUILTIN = TRIPS.length;
+const BUILT = TRIPS.slice();
 function mergeMyTrips() {
-  TRIPS.splice(BUILTIN);
+  TRIPS.length = 0;
+  if (!fresh()) TRIPS.push(...BUILT);
   const local = store.get("trips", []), ids = new Set(local.map(t => t.id));
   TRIPS.push(...(typeof MY_TRIPS !== "undefined" ? MY_TRIPS : []).filter(t => !ids.has(t.id)), ...local);
   TRIPS.forEach((t, i) => { t.color = t.status === "planned" ? "var(--plan)" : PAL[i % PAL.length]; });
@@ -138,7 +141,7 @@ function tripAt(t) { const i = kfIndex(t), a = KF[i], b = KF[i + 1]; return a &&
 /* ---------- world regions & districts (from alt-history-atlas) ---------- */
 const AHA = "https://zachzc3.github.io/alt-history-atlas/data/";
 let provinces = null, provMesh = null, adminIndex = null, provP = null, provAuto = new Map(), provLevel = new Map(), detail = null;
-const regionEdits = () => ({ ...(typeof REGION_LOG !== "undefined" ? REGION_LOG : {}), ...store.get("regions", {}) });
+const regionEdits = () => ({ ...LOG_R(), ...store.get("regions", {}) });
 // Some source polygons are wound inside-out (d3 then reads them as "the whole globe minus this shape"): flip them.
 function rewind(f) {
   const g = f.geometry; if (!g) return f;
@@ -197,7 +200,7 @@ function computeProv() {
 }
 function drawDetail() {
   const g = d3.select("#gD"); if (g.empty()) return; g.selectAll("*").remove();
-  if (!detail) return;
+  if (!detail || globe) return;
   g.selectAll(".unit").data(detail.units).join("path").attr("class", "county unit").attr("d", path)
     .on("mousemove", (e, d) => { const o = detail.lvl.get(d.p.id); showTip(e, `<b>${esc(d.p.n)}</b><br>${esc(d.p.c)}${o ? "<br>" + LVN[o.lvl] + ": " + esc(o.places.map(p => p.n).join(", ")) : ""}`); })
     .on("mouseleave", hideTip);
@@ -221,7 +224,9 @@ async function openDetail(a3, auto = false) {
   info.classList.add("on");
   $("#closeDetail").onclick = () => { detail = null; info.classList.remove("on"); drawDetail(); applyLevel(); };
 }
-function zoomToBounds([[x0, y0], [x1, y1]], maxK = 40, minK = 1) {
+function zoomToBounds(b, maxK = 40, minK = 1) {
+  if (globe) { setGlobe(false); requestAnimationFrame(() => zoomToBounds(b, maxK, minK)); return; }
+  const [[x0, y0], [x1, y1]] = b;
   if (!isFinite(x0)) return;
   const k = Math.max(minK, Math.min(maxK, 0.85 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
   svg.transition().duration(700).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - k * (x0 + x1) / 2, H / 2 - k * (y0 + y1) / 2).scale(k));
@@ -242,7 +247,7 @@ let A3OF = new Map();
 // one world map; what it shows follows the zoom: countries → states & provinces → counties & districts
 let W = 0, H = 0, mode = "world", proj, path, world, us, countries, states, counties, nationUS, BK;
 let countyLevel = new Map(), countyAuto = new Map();
-const edits = () => ({ ...COUNTY_LOG, ...store.get("counties", {}) });
+const edits = () => ({ ...LOG_C(), ...store.get("counties", {}) });
 
 const defs = d3.select("#defs");
 [1, 2, 3, 4].forEach(l => {
@@ -255,8 +260,40 @@ const zoom = d3.zoom().scaleExtent([1, 80]).on("zoom", e => {
   vp.attr("transform", e.transform); zk = e.transform.k; zt = e.transform; sizeMarks(); checkLevel();
 }).on("end", () => { clearTimeout(adT); adT = setTimeout(autoDetail, 250); });
 let adT = null;
+// globe mode: drag to spin, wheel to zoom; everything is re-projected on each frame
+let globe = false, gRot = [96, -30, 0], gZoom = 1, gBase = 1, gRaf = null;
+function redrawGlobe() {
+  if (gRaf) return;
+  gRaf = requestAnimationFrame(() => {
+    gRaf = null; proj.rotate(gRot).scale(gBase * gZoom);
+    d3.selectAll("#base path").attr("d", path);
+    drawRoutes(); drawPlaces(); drawPop(); drawBucket(); placeTrav(curT);
+  });
+}
+const globeDrag = d3.drag().on("drag", e => {
+  const f = 0.25 / gZoom;
+  gRot = [gRot[0] + e.dx * f, Math.max(-90, Math.min(90, gRot[1] - e.dy * f)), 0]; redrawGlobe();
+});
+function setGlobe(on) {
+  if (on === globe) return;
+  globe = on; $("#globeBtn").setAttribute("aria-pressed", on);
+  if (on) {
+    if (editing) setEditing(false);
+    svg.call(zoom.transform, d3.zoomIdentity); svg.on(".zoom", null);
+    svg.call(globeDrag).on("wheel.globe", e => { e.preventDefault(); gZoom = Math.max(0.8, Math.min(10, gZoom * Math.exp(-e.deltaY * 0.0015))); redrawGlobe(); }, { passive: false });
+  } else {
+    svg.on(".drag", null).on("wheel.globe", null); svg.call(zoom).on("dblclick.zoom", null);
+  }
+  $("#map").classList.toggle("globe", on);
+  drawBase();
+}
+function spinTo(lon, lat, z, dur = 900) {
+  const r0 = gRot.slice(), z0 = gZoom, r1 = [-lon, -lat, 0];
+  if (r1[0] - r0[0] > 180) r1[0] -= 360; if (r0[0] - r1[0] > 180) r1[0] += 360;
+  d3.transition().duration(dur).tween("spin", () => t => { gRot = [r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t, 0]; gZoom = z0 + ((z ?? z0) - z0) * t; redrawGlobe(); });
+}
 const LEVEL_NOTE = { world: "Countries · zoom in for states and provinces", regions: "States & provinces · zoom in for counties and districts", detail: "Counties & districts" };
-const levelOf = k => started && (playing || curT < T_END - 0.01) ? "world" : k < 1.8 ? "world" : k < 3.2 ? "regions" : "detail";
+const levelOf = k => globe ? "world" : started && (playing || curT < T_END - 0.01) ? "world" : k < 1.8 ? "world" : k < 3.2 ? "regions" : "detail";
 function checkLevel() { const m = levelOf(zk); if (m !== mode) { mode = m; applyLevel(); } }
 function applyLevel() {
   const show = (sel, on) => d3.select(sel).attr("display", on ? null : "none");
@@ -268,14 +305,15 @@ function applyLevel() {
 }
 // zoomed into a country other than the US: fetch its districts from alt-history-atlas
 function autoDetail() {
-  if (mode !== "detail" || zk < 6 || !adminIndex || !proj) return;
+  if (globe || mode !== "detail" || zk < 6 || !adminIndex || !proj) return;
   const ll = proj.invert(zt.invert([W / 2, H / 2])); if (!ll) return;
   const name = countryAt(ll[0], ll[1]); if (!name || name === US) return;
   const a3 = A3OF.get(name);
   if (a3 && adminIndex[a3] && (!detail || detail.a3 !== a3)) openDetail(a3, true);
 }
 let zk = 1, zt = d3.zoomIdentity;
-zoom.filter(e => e.type === "wheel" || (!e.ctrlKey && !e.button && (!editing || e.shiftKey)));
+zoom.filter(e => e.type === "wheel" || (editing ? e.button === 2 || (e.shiftKey && !e.button) : !e.ctrlKey && !e.button));
+svg.on("contextmenu", e => { if (editing) e.preventDefault(); });
 svg.call(zoom).on("dblclick.zoom", null);
 $("#zin").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.8);
 $("#zout").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
@@ -355,15 +393,17 @@ function computeLevels() {
 
 function resize() {
   const r = $("#map").getBoundingClientRect(); W = r.width; H = r.height;
+  document.documentElement.style.setProperty("--tb", ($(".maptools").offsetHeight + 16) + "px");
   svg.attr("viewBox", `0 0 ${W} ${H}`);
   drawBase();
 }
 function drawBase() {
   const g = d3.select("#base"); g.selectAll("*").remove();
-  proj = d3.geoNaturalEarth1().fitExtent([[8, 8], [W - 8, H - 8]], { type: "Sphere" });
+  if (globe) { proj = d3.geoOrthographic().fitExtent([[12, 12], [W - 12, H - 12]], { type: "Sphere" }).clipAngle(90); gBase = proj.scale(); proj.scale(gBase * gZoom).rotate(gRot); }
+  else proj = d3.geoNaturalEarth1().fitExtent([[8, 8], [W - 8, H - 8]], { type: "Sphere" });
   path = d3.geoPath(proj);
-  g.append("path").attr("d", path({ type: "Sphere" })).attr("fill", "var(--ocean)");
-  g.append("path").attr("class", "mesh").attr("d", path(d3.geoGraticule10())).attr("stroke-opacity", .25);
+  g.append("path").datum({ type: "Sphere" }).attr("d", path).attr("fill", "var(--ocean)");
+  g.append("path").datum(d3.geoGraticule10()).attr("class", "mesh").attr("d", path).attr("stroke-opacity", .25);
   // countries
   g.append("g").attr("id", "gC").selectAll(".country").data(countries).join("path").attr("class", "country").attr("d", path)
     .on("mousemove", (e, d) => { const o = countryLv.get(d.properties.name); showTip(e, `<b>${esc(d.properties.name)}</b>${o ? "<br>" + LVN[o.lvl] + (o.lk ? " (unconfirmed)" : "") + " · " + o.places.length + " place" + (o.places.length > 1 ? "s" : "") : ""}`); })
@@ -374,25 +414,28 @@ function drawBase() {
     .on("mouseleave", hideTip).on("click", (e, d) => openState(d.properties.name));
   // states & provinces worldwide
   const gp = g.append("g").attr("id", "gP");
-  if (provinces) {
+  if (provinces && !globe) {
     gp.selectAll(".prov").data(provinces).join("path").attr("class", "county prov").attr("d", path)
       .on("mousemove", (e, d) => { const o = provLevel.get(d.p.id); showTip(e, `<b>${esc(d.p.n)}</b>, ${esc(d.p.c)}<br><span>${esc(d.p.t || "")}</span>${o ? "<br>" + LVN[o.lvl] + (o.hand ? " (logged by hand)" : o.lk ? " (unconfirmed)" : "") : ""}`); })
       .on("mouseleave", hideTip).on("click", (e, d) => { if (!editing) openRegion(d); })
-      .on("pointerdown", (e, d) => { if (editing && !e.shiftKey) { e.preventDefault(); painting = true; paintUnit("regions", d.p.id); } })
+      .on("pointerdown", (e, d) => { if (editing && !e.shiftKey && e.button === 0) { e.preventDefault(); painting = true; paintUnit("regions", d.p.id); } })
       .on("pointerenter", (e, d) => { if (editing && painting) paintUnit("regions", d.p.id); });
     gp.append("path").attr("class", "mesh").attr("d", path(provMesh)).attr("stroke-opacity", .55).attr("stroke-width", .3);
   }
   // US counties
   const gk = g.append("g").attr("id", "gK");
-  gk.selectAll(".uc").data(counties).join("path").attr("class", "county uc").attr("d", path)
+  if (!globe) gk.selectAll(".uc").data(counties).join("path").attr("class", "county uc").attr("d", path)
     .on("mousemove", (e, d) => { const o = countyLevel.get(d.id); showTip(e, `<b>${esc(d.properties.name)} County</b>, ${esc(stateName(d.id))}${o ? "<br>" + LVN[o.lvl] + (o.hand ? " (county log)" : o.lk ? " (unconfirmed)" : "") : ""}${POP[d.id] ? "<br>" + d3.format(",")(POP[d.id]) + " people" : ""}`); })
     .on("mouseleave", hideTip).on("click", (e, d) => { if (!editing) openCounty(d); })
-    .on("pointerdown", (e, d) => { if (editing && !e.shiftKey) { e.preventDefault(); painting = true; paintUnit("counties", d.id); } })
+    .on("pointerdown", (e, d) => { if (editing && !e.shiftKey && e.button === 0) { e.preventDefault(); painting = true; paintUnit("counties", d.id); } })
     .on("pointerenter", (e, d) => { if (editing && painting) paintUnit("counties", d.id); });
-  gk.append("path").attr("class", "mesh st").attr("d", path(topojson.mesh(us, us.objects.states, (a, b) => a !== b))).attr("stroke-width", 1.1).attr("stroke-opacity", .9);
+  if (!globe) gk.append("path").datum(topojson.mesh(us, us.objects.states, (a, b) => a !== b)).attr("class", "mesh st").attr("d", path).attr("stroke-width", 1.1).attr("stroke-opacity", .9);
   // districts of the country you're zoomed into
   g.append("g").attr("id", "gD");
-  g.append("path").attr("id", "gM").attr("class", "mesh st").attr("d", path(topojson.mesh(world, world.objects.countries, (a, b) => a !== b))).attr("stroke-width", .9).attr("stroke-opacity", .9);
+  // lakes always read as water, over every fill
+  if (LAKES) g.append("path").datum(LAKES).attr("class", "lake").attr("d", path);
+  g.append("path").datum(topojson.mesh(world, world.objects.countries, (a, b) => a !== b)).attr("id", "gM").attr("class", "mesh st").attr("d", path).attr("stroke-width", .9).attr("stroke-opacity", .9);
+  if (globe) g.append("path").datum({ type: "Sphere" }).attr("class", "globe-edge").attr("d", path);
   drawDetail(); applyLevel();
   paint(); drawHwy(); drawPop(); drawRoutes(); drawPlaces(); drawBucket(); placeTrav(curT);
 }
@@ -417,7 +460,7 @@ function drawPop() {
 function loadHwy() { return hwyP || (hwyP = d3.json("data/highways.json").then(h => { HWY = h; })); }
 function drawHwy() {
   const g = d3.select("#hwy"); g.selectAll("*").remove();
-  if (!opt.hwy) return;
+  if (!opt.hwy || globe) return;
   if (!HWY) { loadHwy().then(drawHwy); return; }
   const ml = rows => ({ type: "MultiLineString", coordinates: rows.flatMap(r => r[1]) });
   g.append("path").attr("class", "hwy minor").attr("d", path(ml(HWY.world)));
@@ -439,7 +482,7 @@ function paint() {
   else d3.selectAll(".uc").style("fill", null).attr("class", d => cls("county uc", countyLevel.get(d.id)));
   if (detail) d3.selectAll(".unit").attr("class", d => cls("county unit", detail.lvl.get(d.p.id)));
 }
-const xy = (lon, lat) => proj([lon, lat]);
+const xy = (lon, lat) => globe && d3.geoDistance([lon, lat], [-gRot[0], -gRot[1]]) > Math.PI / 2 - 0.02 ? null : proj([lon, lat]);
 function drawPlaces() {
   const data = PLACES.filter(p => shown(p) || (opt.ghost && p.st === "planned")).filter(p => xy(p.lon, p.lat));
   data.sort((a, b) => a.lvl - b.lvl);
@@ -601,6 +644,12 @@ const stateName = fips => (states.find(s => s.id === fips.slice(0, 2)) || { prop
 
 /* ---------- camera ---------- */
 function fitPts(pts, dur = 800, maxK = 14) {
+  if (globe) {
+    const c = d3.geoCentroid({ type: "MultiPoint", coordinates: pts.map(p => [p.lon, p.lat]) });
+    const spread = d3.max(pts, p => d3.geoDistance(c, [p.lon, p.lat])) || 0;
+    spinTo(c[0], c[1], Math.max(1, Math.min(6, 1.2 / Math.max(0.2, Math.sin(Math.min(spread + 0.15, Math.PI / 2))))), dur);
+    return;
+  }
   const xs = pts.map(p => proj([p.lon, p.lat])).filter(Boolean);
   if (!xs.length) return;
   let [x0, x1] = d3.extent(xs, d => d[0]), [y0, y1] = d3.extent(xs, d => d[1]);
@@ -623,9 +672,11 @@ const scrub = $("#scrub");
 const lower48 = () => ({ type: "FeatureCollection", features: states.filter(f => +f.id <= 56 && !["02", "15"].includes(f.id)) });
 const VIEWS = { usa: () => zoomToBounds(path.bounds(lower48()), 40, 3.3), europe: () => fitPts([{ lon: -11, lat: 35 }, { lon: 32, lat: 61 }], 700), asia: () => fitPts([{ lon: 66, lat: -9 }, { lon: 146, lat: 50 }], 700) };
 function setMode(m) {
+  if (globe) { if (m === "world") spinTo(-96, 30, 1); else if (m === "usa") spinTo(-97, 39, 3.2); else if (m === "europe") spinTo(12, 50, 3.5); else if (m === "asia") spinTo(105, 22, 2.2); return; }
   if (m === "world") svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
   else if (VIEWS[m]) VIEWS[m]();
 }
+$("#globeBtn").onclick = () => setGlobe(!globe);
 $$("[data-view]").forEach(b => b.onclick = () => { if (playing) pause(); started = false; setMode(b.dataset.view); });
 function clearIdea() { d3.select("#labels").selectAll("*").remove(); d3.select("#ghosts").selectAll(".idea").remove(); }
 function play() {
@@ -786,11 +837,28 @@ function tripDates(t) {
   const a = dayN(d[0].d0), b = dayN(d[d.length - 1].d1 || d[d.length - 1].d0);
   return a === b ? fmt(a) : fmt(a, { month: "short", day: "numeric", year: dateOf(a).getUTCFullYear() !== dateOf(b).getUTCFullYear() ? "numeric" : undefined }) + " – " + fmt(b) + (t.approx ? " (approx.)" : "");
 }
+function startFresh() {
+  if (!fresh()) {
+    if (!confirm("Start fresh?\n\nThis hides every built-in trip, the county log and drives so you can add your own trips from scratch. Your homes stay. Anything you added in this browser is cleared too.\n\nYou can bring the originals back with the same button.")) return;
+    ["counties", "regions", "drives", "trips"].forEach(k => store.set(k, k === "drives" || k === "trips" ? [] : {}));
+    store.set("fresh", true);
+  } else {
+    if (!confirm("Bring back the original trips, county log and drives? Trips you added stay.")) return;
+    store.set("fresh", false);
+  }
+  undoStack = []; mergeMyTrips(); refresh(); drawRoutes(); renderDrives();
+  flash(fresh() ? "Clean slate. Use ＋ Add trip to start logging." : "Original trips are back.");
+}
 function renderTrips() {
-  const kinds = [["all", "All"], ["trip", "Trips"], ["family", "Family"], ["football", "Football"], ["sports", "Sports"], ["study", "Study abroad"], ["planned", "Didn't go"]];
+  const anyLk = TRIPS.some(t => t.status === "likely" || t.stops.some(s => s.st === "likely")) || BASES.some(b => b.status === "likely");
+  $("#oLikely").closest("label").hidden = !anyLk;
+  $$(".freshBtn").forEach(b => (b.textContent = fresh() ? "Bring back the original trips" : "Start fresh…"));
+  TRIPS.forEach(t => { if (t.kindName && !KIND_LABEL[t.kind]) KIND_LABEL[t.kind] = t.kindName; });
+  const kk = t => t.kind === "study" ? "education" : t.kind;
+  const kinds = [["all", "All"], ...[...new Set(TRIPS.filter(t => t.status !== "planned").map(kk))].map(k => [k, kindLabel(k)]), ...(TRIPS.some(t => t.status === "planned") ? [["planned", "Didn't go"]] : [])];
   $("#tripFilters").innerHTML = `<div class="seg" role="group">${kinds.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === tripFilter}">${l}</button>`).join("")}</div>`;
   $$("#tripFilters button").forEach(b => b.onclick = () => { tripFilter = b.dataset.k; renderTrips(); });
-  const list = TRIPS.filter(t => tripFilter === "all" ? t.status !== "planned" : tripFilter === "planned" ? t.status === "planned" : t.kind === tripFilter && t.status !== "planned")
+  const list = TRIPS.filter(t => tripFilter === "all" ? t.status !== "planned" : tripFilter === "planned" ? t.status === "planned" : kk(t) === tripFilter && t.status !== "planned")
     .sort((a, b) => (b.year || 0) - (a.year || 0) || ((b.stops[0].d0 && dayN(b.stops[0].d0)) || 0) - ((a.stops[0].d0 && dayN(a.stops[0].d0)) || 0));
   $("#tripGrid").innerHTML = list.map(t => {
     const ctry = [...new Set(t.stops.map(s => s.c === US ? s.s : s.c))];
@@ -798,7 +866,7 @@ function renderTrips() {
     const lk = t.stops.some(s => s.st === "likely") && t.status === "visited";
     const st = t.status === "planned" ? "planned" : t.status;
     return `<article class="card"><h3><i style="background:${t.color}"></i>${esc(t.name)}</h3>
-      <div class="meta"><span>${esc(tripDates(t))}</span><span>${uniq.length} stop${uniq.length > 1 ? "s" : ""}</span><span class="badge b-${st}">${st === "visited" ? "been" : st === "likely" ? "unconfirmed" : "didn't go"}</span>${lk ? '<span class="badge b-likely">some stops unconfirmed</span>' : ""}</div>
+      <div class="meta"><span class="cat">${esc(kindLabel(kk(t)))}</span><span>${esc(tripDates(t))}</span><span>${uniq.length} stop${uniq.length > 1 ? "s" : ""}</span><span class="badge b-${st}">${st === "visited" ? "been" : st === "likely" ? "unconfirmed" : "didn't go"}</span>${lk ? '<span class="badge b-likely">some stops unconfirmed</span>' : ""}</div>
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
       <div class="stops">${t.mine || t.stops.some(s => s.by) ? t.stops.map(s => `${s.by ? `<span class="by" title="${esc(BY.find(b => b[0] === byOf(s.by))?.[1].slice(2) || "")}">${BY.find(b => b[0] === byOf(s.by))?.[1].slice(0, 2) || ""}</span>` : "→ "}${esc(s.n)}`).join(" ") : uniq.slice(0, 14).map(esc).join(" → ") + (uniq.length > 14 ? " …" : "")}</div>
       <div class="note">${esc(ctry.join(" · "))}</div>
@@ -854,7 +922,7 @@ function withRegion(r) { // fill in country and US state for a resolved place
   if (r.c === US && !r.s) { const f = countyAt(r.lon, r.lat); r.s = f ? stateName(f.id) : ""; }
   return r;
 }
-const allDrives = () => [...(typeof DRIVE_LOG !== "undefined" ? DRIVE_LOG : []), ...store.get("drives", [])];
+const allDrives = () => [...LOG_D(), ...store.get("drives", [])];
 const norm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(st\.?|saint)\s/, "saint ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 function resolvePlace(text) {
   text = text.trim(); if (!text) return null;
@@ -986,7 +1054,7 @@ function removeDrive(i) {
 }
 function renderDrives() {
   const el = $("#driveList"); if (!el) return;
-  const base = typeof DRIVE_LOG !== "undefined" ? DRIVE_LOG.length : 0, all = allDrives();
+  const base = LOG_D().length, all = allDrives();
   el.innerHTML = all.length ? all.map((d, i) => `<span class="drv">${esc(d.from.split(",")[0])} → ${d.via ? d.via.map(v => esc(v.split(",")[0])).join(" → ") + " → " : ""}${esc(d.to.split(",")[0])} <span class="note">${d.mi} mi · ${d.c.length} counties</span>${i >= base ? `<button title="Remove this drive" data-rm="${i - base}">✕</button>` : ""}</span>`).join("") : "";
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => removeDrive(+b.dataset.rm));
 }
@@ -1002,7 +1070,11 @@ $("#addDrive").onclick = addDrive;
 /* ---------- trip builder ---------- */
 const BY = [["drive", "🚗 Car / bus"], ["train", "🚆 Train"], ["fly", "✈ Plane"], ["boat", "⛴ Boat"]];
 const byOf = v => (v === "bus" ? "drive" : v);
-const KINDS = [["trip", "Trip"], ["family", "Family"], ["football", "Football"], ["sports", "Sports"], ["study", "Study abroad"]];
+const KIND_LABEL = { trip: "Trip", family: "Family", friends: "Friends", sports: "Sports", football: "Football", study: "Education", education: "Education", work: "Work", concert: "Concerts & events" };
+const kindLabel = k => KIND_LABEL[k] || k;
+const customKinds = new Set();
+const kindsAll = () => [...new Set(["trip", "family", "friends", "sports", "football", "education", "work", "concert", ...customKinds, ...TRIPS.map(t => t.kind === "study" ? "education" : t.kind).filter(Boolean)])];
+function fillKinds(sel) { $("#tKind").innerHTML = kindsAll().map(k => `<option value="${esc(k)}"${k === sel ? " selected" : ""}>${esc(kindLabel(k))}</option>`).join("") + `<option value="__new">＋ New category…</option>`; }
 let editingTrip = null;
 function stopRow(s = {}) {
   const row = document.createElement("div"); row.className = "tstop";
@@ -1024,7 +1096,7 @@ function stopRow(s = {}) {
 function numberStops() { $$("#tStops .tstop").forEach((r, i) => (r.querySelector(".tnum").textContent = i + 1)); }
 function openTripForm(t) {
   editingTrip = t || null;
-  $("#tName").value = t ? t.name : ""; $("#tKind").value = t ? t.kind : "trip"; $("#tNote").value = t ? t.note || "" : "";
+  $("#tName").value = t ? t.name : ""; fillKinds(t ? (t.kind === "study" ? "education" : t.kind) : "trip"); $("#tNote").value = t ? t.note || "" : "";
   $("#tFrom").innerHTML = `<option value="">Home at the time</option>` + [...new Set(BASES.map(b => b.n))].map(n => `<option${t && t.from === n ? " selected" : ""}>${esc(n)}</option>`).join("");
   $("#tBack").value = t ? byOf(t.backBy || "drive") : "drive";
   $("#tStops").innerHTML = ""; (t ? t.stops : [{}, {}]).forEach(s => $("#tStops").append(stopRow(s))); numberStops();
@@ -1052,7 +1124,7 @@ async function saveTrip() {
     return st;
   });
   const t = { id: editingTrip ? editingTrip.id : "my-" + Date.now().toString(36), name: $("#tName").value.trim() || `${stops[0].n}${stops.length > 1 ? " to " + stops[stops.length - 1].n : ""}`,
-    year: d0 ? +d0.slice(0, 4) : new Date().getFullYear(), kind: $("#tKind").value, status: "visited", note: $("#tNote").value.trim(), stops, mine: true };
+    year: d0 ? +d0.slice(0, 4) : new Date().getFullYear(), kind: $("#tKind").value === "__new" ? "trip" : $("#tKind").value, kindName: kindLabel($("#tKind").value), status: "visited", note: $("#tNote").value.trim(), stops, mine: true };
   if (from) t.from = from;
   t.backBy = $("#tBack").value;
   if (t.backBy === "drive") { const last = res[res.length - 1], pts = route(last, home); t.backP = simp(pts.slice(1, -1)); t.backCs = countiesAlong(pts); }
@@ -1073,7 +1145,9 @@ function flash(t) { const f = $("#flash"); f.textContent = t; f.hidden = false; 
 $("#tAdd").onclick = () => { $("#tStops").append(stopRow({ d0: $$("#tStops .td1").pop()?.value || "" })); numberStops(); };
 $("#tSave").onclick = saveTrip; $("#tDel").onclick = deleteTrip; $("#tCancel").onclick = () => $("#tripDlg").close();
 $$(".addTrip").forEach(b => b.onclick = () => openTripForm());
-$("#tKind").innerHTML = KINDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+$$(".freshBtn").forEach(b => b.onclick = startFresh);
+fillKinds("trip");
+$("#tKind").onchange = e => { if (e.target.value !== "__new") return; const n = (prompt("Name the category (e.g. Road trips, Weddings, Work):") || "").trim(); if (n) { KIND_LABEL[n.toLowerCase()] = n; customKinds.add(n.toLowerCase()); fillKinds(n.toLowerCase()); } else fillKinds("trip"); };
 
 /* ---------- counties tab ---------- */
 let editing = false, sortKey = "pct", sortDir = -1;
@@ -1081,7 +1155,7 @@ let painting = false, brush = 2, undoStack = [], refreshT = null;
 addEventListener("pointerup", () => { painting = false; });
 const changeCount = () => Object.keys(store.get("counties", {})).length + Object.keys(store.get("regions", {})).length + store.get("drives", []).length + store.get("trips", []).length;
 function baselineOf(kind, id) {
-  const log = kind === "counties" ? COUNTY_LOG : (typeof REGION_LOG !== "undefined" ? REGION_LOG : {});
+  const log = kind === "counties" ? LOG_C() : LOG_R();
   const a = kind === "counties" ? countyAuto.get(id) : provAuto.get(id);
   const auto = a ? a.lvl : 0;
   return id in log ? (log[id] ? Math.max(log[id], a && !a.lk ? a.lvl : 0) : 0) : auto;
@@ -1102,7 +1176,7 @@ function paintUnit(kind, id) {
   $("#editMsg").textContent = `${nm} → ${brush ? LVN[brush] : "not visited"}`;
   clearTimeout(refreshT); refreshT = setTimeout(afterEdit, 300);
 }
-function afterEdit() { resetCityBeen(); if (opt.bucket === "cities" || opt.bucket === "metros") drawBucket(); if (opt.pop) drawPop(); computeProv(); renderContinents(); renderCounties(); renderMetros(); renderRegions(); stats(); }
+function afterEdit() { resetCityBeen(); if (opt.bucket === "cities" || opt.bucket === "metros") drawBucket(); if (opt.pop) drawPop(); computeProv(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); stats(); }
 function undoEdit() {
   const u = undoStack.pop(); if (!u) return;
   if (u.kind === "drive") { const ds = store.get("drives", []); ds.pop(); store.set("drives", ds); computeLevels(); paint(); drawDrives(); editStatus(); afterEdit(); renderDrives(); return; }
@@ -1122,6 +1196,7 @@ function setEditing(on) {
   $("#map").classList.toggle("editing", on);
   if (on) {
     if (playing) pause(); started = false; info.classList.remove("on");
+    if (globe) setGlobe(false);
     if (mode === "world") setMode("usa");
     applyLevel();
     $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1144,7 +1219,7 @@ function saveDialog() {
 }
 function logText() {
   const sortObj = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort());
-  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";\nconst MY_TRIPS = " + JSON.stringify(TRIPS.slice(BUILTIN).map(({ color, ...t }) => t)) + ";";
+  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";\nconst MY_TRIPS = " + JSON.stringify(TRIPS.filter(t => t.mine).map(({ color, ...t }) => t)) + ";" + (fresh() ? "\nconst FRESH = true; // started fresh: built-in trips and logs are off" : "");
 }
 function copyLog() {
   const t = logText();
@@ -1152,7 +1227,7 @@ function copyLog() {
 }
 $("#saveE").onclick = saveDialog;
 $("#copyC").onclick = copyLog;
-$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); store.set("drives", []); undoStack = []; renderDrives(); computeLevels(); computeProv(); paint(); renderContinents(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
+$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); store.set("drives", []); undoStack = []; renderDrives(); computeLevels(); computeProv(); paint(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
 function renderCounties() {
   const rows = states.filter(s => +s.id <= 56).map(s => {
     const total = counties.filter(c => c.id.slice(0, 2) === s.id).length;
@@ -1238,6 +1313,35 @@ function renderContinents() {
   el.innerHTML = `<thead><tr><th>Continent</th><th class="n">Countries</th><th class="n" title="Population of the countries I've been to">People</th><th></th><th class="n">%</th><th class="n" title="Cities over 300,000 people within 20 miles of somewhere I've been">Big cities</th><th>Biggest cities still to see</th></tr></thead><tbody>${conts.map(c => row(c, n => CTRY[n] && CTRY[n][1] === c)).join("")}${row("World", n => !!CTRY[n])}</tbody>`;
 }
 
+const FLAG = c => `https://flagcdn.com/w80/${c}.png`;
+function renderPassport() {
+  const el = $("#passport"); if (!el || !countries || !Object.keys(CTRY).length) return;
+  const names = [...new Set(countries.map(c => c.properties.name))].filter(n => CTRY[n]);
+  const worldPop = d3.sum(names, n => CTRY[n][0]);
+  const been = names.filter(n => countryLv.has(n));
+  const firstYear = c => d3.min(PLACES.filter(p => p.c === c && shown(p)).flatMap(p => p.visits.filter(v => v.d0 && v.st !== "planned").map(v => +v.d0.slice(0, 4))));
+  const card = (flag, name, o, sub) => `<div class="stamp"><img src="${flag}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(name)}</b><small><i class="dot" style="background:${LVC[o.lvl]}"></i>${LVN[o.lvl]}${o.lk ? " (unconfirmed)" : ""}${sub ? " · " + sub : ""}</small></div></div>`;
+  const popB = d3.sum(been, n => CTRY[n][0]);
+  const conts = ["North America", "South America", "Europe", "Asia", "Africa", "Oceania"];
+  let h = `<div class="stats pp">${[[been.length, `countries <small>of ${names.length} (${Math.round(been.length / names.length * 100)}%)</small>`], [new Set(been.map(n => CTRY[n][1])).size, "continents <small>of 7</small>"], [(popB / 1e9).toFixed(2) + "B", `people live in them <small>${Math.round(popB / worldPop * 100)}% of the world</small>`]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+  conts.forEach(ct => {
+    const cs = names.filter(n => CTRY[n][1] === ct), b = cs.filter(n => countryLv.has(n)).sort((a, z) => (firstYear(a) || 9999) - (firstYear(z) || 9999));
+    const pc = d3.sum(cs, n => CTRY[n][0]), pb = d3.sum(b, n => CTRY[n][0]);
+    h += `<h3 class="pph">${ct} <span class="note">${b.length} of ${cs.length} countries · ${(pb / 1e6).toFixed(0)}M of ${(pc / 1e6).toFixed(0)}M people (${pc ? Math.round(pb / pc * 100) : 0}%)</span></h3>`;
+    h += b.length ? `<div class="stamps">${b.map(n => card(CTRY[n][2] ? FLAG(CTRY[n][2]) : "", n === US ? "United States" : n, countryLv.get(n), firstYear(n) ? "since " + firstYear(n) : "")).join("")}</div>` : `<p class="note">Not yet.</p>`;
+  });
+  // US states
+  const stPop = {}; Object.entries(POP).forEach(([f, v]) => { const n = stateName(f); if (n) stPop[n] = (stPop[n] || 0) + v; });
+  const stNames = states.filter(f => +f.id <= 56).map(f => f.properties.name), usPop = d3.sum(stNames, n => stPop[n] || 0);
+  const sb = stNames.filter(n => stateLv.has(n)).sort();
+  const sp = d3.sum(sb, n => stPop[n] || 0);
+  h += `<h2 style="margin-top:36px">United States</h2><div class="stats pp">${[[sb.length, `states <small>of 50 + DC</small>`], [(sp / 1e6).toFixed(0) + "M", `people live in them <small>${Math.round(sp / usPop * 100)}% of Americans</small>`]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+  h += `<div class="stamps">${sb.map(n => card(FLAG("us-" + (ST_ABBR[n.toLowerCase()] || "").toLowerCase()), n, stateLv.get(n), stPop[n] ? d3.format(".2~s")(stPop[n]).replace("G", "B") + " people" : "")).join("")}</div>`;
+  const miss = stNames.filter(n => !stateLv.has(n)).sort();
+  if (miss.length) h += `<p class="note" style="margin-top:12px"><b>Still to go:</b> ${miss.map(esc).join(", ")}</p>`;
+  el.innerHTML = h;
+}
+
 /* ---------- bucket tab ---------- */
 function renderBucket() {
   const cs = new Set(PLACES.filter(shown).map(p => p.c)), ss = new Set([...stateLv.keys()]);
@@ -1307,7 +1411,7 @@ $$(".tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 function refresh() {
   CITIES.forEach(c => delete c._been);
   PLACES = buildPlaces(); buildTimeline(); computeLevels(); computeProv(); stats(); legend(); detail = null;
-  drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas();
+  drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas();
 }
 $("#oRoutes").onchange = e => { opt.routes = e.target.checked; drawRoutes(); };
 $("#oStates").onchange = e => { opt.states = e.target.checked; applyLevel(); };
@@ -1327,9 +1431,10 @@ Promise.all([
   d3.json("data/population.json").catch(() => ({})),
   d3.json("data/cities.json").catch(() => []),
   d3.json("data/metros.json").catch(() => []),
-  d3.json("data/countries.json").catch(() => ({}))
-]).then(([w, u, b, pop, cities, metros, ctry]) => {
-  world = w; us = u; BK = b; POP = pop; CITIES = cities; METROS = metros; CTRY = ctry;
+  d3.json("data/countries.json").catch(() => ({})),
+  d3.json("data/lakes.json").catch(() => null)
+]).then(([w, u, b, pop, cities, metros, ctry, lakes]) => {
+  world = w; us = u; BK = b; POP = pop; CITIES = cities; METROS = metros; CTRY = ctry; LAKES = lakes;
   countries = topojson.feature(w, w.objects.countries).features;
   states = topojson.feature(u, u.objects.states).features;
   counties = topojson.feature(u, u.objects.counties).features.filter(c => +c.id.slice(0, 2) <= 56);
@@ -1339,7 +1444,7 @@ Promise.all([
   const missing = [...new Set(PLACES.map(p => p.c))].filter(c => !names.has(c));
   if (missing.length) console.warn("Country names not in the map:", missing);
   buildTimeline(); computeLevels(); stats(); legend();
-  resize(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas(); updateNow();
+  resize(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas(); updateNow();
   loadProvinces();
   const h = location.hash.slice(1); if (h && $("#p-" + h)) tab(h);
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
