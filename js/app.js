@@ -810,7 +810,8 @@ function renderPlaces() {
 /* ---------- drives: route between two places along the highway network ---------- */
 const ST_ABBR = { alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE", "district of columbia": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY" };
 const ABBR_ST = Object.fromEntries(Object.entries(ST_ABBR).map(([n, a]) => [a, n.replace(/\b\w/g, c => c.toUpperCase())]));
-let TOWNS = null, townsP = null, ROAD = null;
+let TOWNS = null, townsP = null, ROAD = null, NET = null, netP = null;
+const loadNet = () => netP || (netP = d3.json("data/roadnet.json").then(n => (NET = n)));
 const loadTowns = () => townsP || (townsP = d3.json("data/towns.json").then(t => (TOWNS = t)));
 const allDrives = () => [...(typeof DRIVE_LOG !== "undefined" ? DRIVE_LOG : []), ...store.get("drives", [])];
 const norm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(st\.?|saint)\s/, "saint ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
@@ -840,7 +841,7 @@ function suggest(input) {
   box.innerHTML = hits.map(t => `<button type="button" data-v="${esc(t[0])}, ${t[1]}">${esc(t[0])}, ${t[1]} <span class="note">${d3.format(".2~s")(t[4])}</span></button>`).join("");
   box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); input.value = b.dataset.v; box.innerHTML = ""; });
 }
-// graph: vertices snapped to ~1 km; Interstates preferred; loose ends joined to the nearest road within ~8 km
+// graph from data/roadnet.json: vertices snapped to ~1 km; faster road classes preferred; loose ends joined to the nearest road within ~8 km
 function buildRoad() {
   const key = (x, y) => Math.round(x * 100) + "," + Math.round(y * 100);
   const idx = new Map(), X = [], Y = [], adj = [], line = [];
@@ -848,33 +849,41 @@ function buildRoad() {
   const mi = (i, j) => d3.geoDistance([X[i], Y[i]], [X[j], Y[j]]) * MI;
   const link = (i, j, f) => { if (i === j) return; const w = mi(i, j) * f; adj[i].push(j, w); adj[j].push(i, w); };
   let li = 0;
-  [["interstate", 1], ["us", 1.12], ["world", 1.08]].forEach(([k, f]) => HWY[k].forEach(r => r[1].forEach(l => {
-    li++; let prev = node(l[0][0], l[0][1], li);
-    for (let n = 1; n < l.length; n++) { const cur = node(l[n][0], l[n][1], li); link(prev, cur, f); prev = cur; }
-  })));
+  const COST = [1, 1.06, 1.15, 1.35]; // Interstate, major highway, secondary highway, road
+  NET.r.forEach(([c, q]) => {
+    li++; let x = q[0], y = q[1], prev = node(x / 1000, y / 1000, li);
+    for (let n = 2; n < q.length; n += 2) { x += q[n]; y += q[n + 1]; const cur = node(x / 1000, y / 1000, li); link(prev, cur, COST[c]); prev = cur; }
+  });
   const G = 0.1, grid = new Map(), gk = (x, y) => Math.floor(x / G) + "," + Math.floor(y / G);
   X.forEach((x, i) => { const k = gk(x, Y[i]); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
   const near = (x, y, r, test) => { let best = -1, bd = Infinity; const cx = Math.floor(x / G), cy = Math.floor(y / G), s = Math.ceil(r / G);
     for (let a = -s; a <= s; a++) for (let b = -s; b <= s; b++) (grid.get((cx + a) + "," + (cy + b)) || []).forEach(j => { const d = Math.hypot((X[j] - x) * Math.cos(y * Math.PI / 180), Y[j] - y); if (d < bd && d <= r && test(j)) { bd = d; best = j; } });
     return best; };
   X.forEach((x, i) => { if (adj[i].length === 2) { const j = near(x, Y[i], 0.08, j => line[j] !== line[i]); if (j >= 0) link(i, j, 1.5); } });
-  ROAD = { X, Y, adj, near };
+  const within = (x, y, r) => { const res = [], cx = Math.floor(x / G), cy = Math.floor(y / G), s = Math.ceil(r / G);
+    for (let a = -s; a <= s; a++) for (let b = -s; b <= s; b++) (grid.get((cx + a) + "," + (cy + b)) || []).forEach(j => { if (Math.hypot((X[j] - x) * Math.cos(y * Math.PI / 180), Y[j] - y) <= r) res.push(j); });
+    return res; };
+  ROAD = { X, Y, adj, near, within };
 }
+// start and end connect to every road within ~10 mi (or the nearest within ~40 mi), so a stray side road can't trap the route
 function route(a, b) {
-  const { X, Y, adj, near } = ROAD;
-  const s = near(a.lon, a.lat, 0.6, () => true), t = near(b.lon, b.lat, 0.6, () => true);
+  const { X, Y, adj, near, within } = ROAD;
   const straight = [[a.lon, a.lat], [b.lon, b.lat]];
-  if (s < 0 || t < 0) return straight;
-  const h = i => d3.geoDistance([X[i], Y[i]], [X[t], Y[t]]) * MI;
-  const g = new Float64Array(X.length).fill(Infinity), from = new Int32Array(X.length).fill(-1), heap = [[h(s), s]];
-  g[s] = 0;
+  const ends = p => { let js = within(p.lon, p.lat, 0.15); if (!js.length) { const j = near(p.lon, p.lat, 0.6, () => true); js = j >= 0 ? [j] : []; } return new Map(js.map(j => [j, d3.geoDistance([p.lon, p.lat], [X[j], Y[j]]) * MI * 1.6])); };
+  const S = ends(a), T = ends(b);
+  if (!S.size || !T.size) return straight;
+  const h = i => d3.geoDistance([X[i], Y[i]], [b.lon, b.lat]) * MI;
+  const g = new Float64Array(X.length).fill(Infinity), from = new Int32Array(X.length).fill(-1), heap = [];
+  let best = Infinity, t = -1;
   const push = it => { heap.push(it); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  S.forEach((c, j) => { g[j] = c; push([c + h(j), j]); });
   while (heap.length) {
-    const [f, i] = pop(); if (i === t) break; if (f - h(i) > g[i] + 1e-9) continue;
+    const [f, i] = pop(); if (f >= best) break; if (f - h(i) > g[i] + 1e-9) continue;
+    if (T.has(i) && g[i] + T.get(i) < best) { best = g[i] + T.get(i); t = i; }
     const e = adj[i]; for (let n = 0; n < e.length; n += 2) { const j = e[n], ng = g[i] + e[n + 1]; if (ng < g[j]) { g[j] = ng; from[j] = i; push([ng + h(j), j]); } }
   }
-  if (g[t] === Infinity || g[t] > 3 * d3.geoDistance([a.lon, a.lat], [b.lon, b.lat]) * MI + 50) return straight;
+  if (t < 0 || best > 3 * d3.geoDistance([a.lon, a.lat], [b.lon, b.lat]) * MI + 50) return straight;
   const pts = []; for (let i = t; i >= 0; i = from[i]) pts.push([X[i], Y[i]]);
   return [[a.lon, a.lat], ...pts.reverse(), [b.lon, b.lat]];
 }
@@ -892,9 +901,9 @@ function countiesAlong(pts) {
 }
 async function addDrive() {
   const raw = [$("#dFrom").value, $("#dVia").value, $("#dTo").value];
-  if (raw[0].includes(" to ") && !raw[2]) { const [f, t] = raw[0].replace(/^drove\s+(from\s+)?/i, "").split(/\s+to\s+/i); raw[0] = f; raw[2] = t; }
+  if (/\sto\s/i.test(raw[0]) && !raw[2]) { const [f, t] = raw[0].replace(/^drove\s+(from\s+)?/i, "").split(/\s+to\s+/i); raw[0] = f; raw[2] = t; }
   const msg = $("#driveMsg"); msg.textContent = "Finding the route…";
-  await Promise.all([loadTowns(), loadHwy()]);
+  await Promise.all([loadTowns(), loadNet()]);
   if (!ROAD) buildRoad();
   const stops = raw.flatMap((t, i) => i === 1 ? t.split(/;|\s+then\s+|\s+and\s+/).filter(x => x.trim()) : [t]).map(t => t.trim()).filter(Boolean);
   if (stops.length < 2) { msg.textContent = "Type where you started and where you ended up."; return; }

@@ -11,7 +11,7 @@ Everywhere I've been since 2017, as an interactive atlas: <https://zachzc3.githu
 - **Metro areas**: all 387 US metros by 2024 population, been vs. missing (any county counts), with the share of each metro's people reached, plus the total population of every county I've been to.
 - **Overlays**: Major metros (US) and Cities (world 300k+, US 100k+), sized by population and labeled as you zoom; orange where I've been.
 - **✎ Edit** (top right of the map): paint counties, or states and provinces on the Regions map, as Lived / Stayed / Visited / Passed, or Erase. Click or drag to paint, Shift-drag to pan, Ctrl+Z to undo. Changes save in the browser; "Save to site…" copies the log to paste into `js/data.js`.
-- **Drives** (inside ✎ Edit): type where you started and ended (and an optional stop); the route follows Interstates and US highways and every county on the way counts as passed through, with the ends as visited. Saved with the county log as `DRIVE_LOG`.
+- **Drives** (inside ✎ Edit): type where you started and ended (and an optional stop); the route follows Interstates, US and state highways (`data/roadnet.json`, built by `scripts/build_roadnet.py`) and every county on the way counts as passed through, with the ends as visited. Saved with the county log as `DRIVE_LOG`.
 - **Trips**, **Places**, a **Bucket list** (national parks, stadiums, capitols, UNESCO, Michelin, top 101 food) and **Ideas** (road trips and trips that never happened).
 
 ## Editing
