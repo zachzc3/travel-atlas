@@ -100,6 +100,8 @@ h1 span{color:var(--accent)}
 .drv button{all:unset;cursor:pointer;color:var(--mute);padding:0 4px}.drv button:hover{color:var(--accent)}
 .drive{fill:none;stroke:var(--accent);stroke-width:2.2px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;cursor:pointer}
 #editMsg{color:var(--ink);font-weight:600}
+.county.prov.inc{fill:color-mix(in srgb,var(--visited) 16%,var(--land))}
+.lvlnote{position:absolute;left:12px;top:58px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--card) 85%,transparent);padding:3px 9px;border-radius:999px;pointer-events:none}
 .zoomb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px}
 .zoomb button{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;font-weight:700}
 .legend{position:absolute;left:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:3px}
@@ -212,11 +214,10 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="drives"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="olab"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
     </svg>
     <div class="maptools">
-      <div class="seg" role="group" aria-label="Map">
-        <button id="mWorld" aria-pressed="true">World</button>
-        <button id="mReg" aria-pressed="false">Regions</button>
-        <button id="mUSA" aria-pressed="false">USA counties</button>
+      <div class="seg" role="group" aria-label="Jump to">
+        <button data-view="world">World</button><button data-view="usa">USA</button><button data-view="europe">Europe</button><button data-view="asia">Asia</button>
       </div>
+      <label class="chip"><input type="checkbox" id="oStates" checked> US states</label>
       <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
       <label class="chip"><input type="checkbox" id="oGhost"> Trips I didn't take</label>
       <label class="chip"><input type="checkbox" id="oLikely" checked> Unconfirmed</label>
@@ -254,6 +255,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <div class="eb-row note" id="driveMsg">Follows Interstates, US and state highways and marks every county on the way as passed through, with the two ends as visited.</div>
       <div class="eb-row" id="driveList"></div>
     </div>
+    <div class="lvlnote" id="lvlNote"></div>
     <div class="legend" id="legend"></div>
     <div class="zoomb"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zre" aria-label="Reset view">⟲</button></div>
     <div id="info" role="dialog" aria-live="polite"><button class="x" aria-label="Close">×</button><div id="infob"></div></div>
@@ -273,7 +275,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <button role="tab" data-tab="calendar" aria-selected="true">Calendar</button>
     <button role="tab" data-tab="trips" aria-selected="false">Trips</button>
     <button role="tab" data-tab="places" aria-selected="false">Places</button>
-    <button role="tab" data-tab="counties" aria-selected="false">Counties &amp; Regions</button>
+    <button role="tab" data-tab="counties" aria-selected="false">Coverage</button>
     <button role="tab" data-tab="bucket" aria-selected="false">Bucket List</button>
     <button role="tab" data-tab="ideas" aria-selected="false">Ideas</button>
   </nav>
@@ -300,8 +302,11 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
   </section>
 
   <section class="pane" id="p-counties" hidden>
-    <h2>Counties &amp; states</h2>
-    <p class="sub">A county counts once a stop in it is on the map. Like county-collecting sites, it's more fun to log every county you drive through: turn on <b>Edit counties</b>, then click counties on the USA map to cycle through passed through, visited, stayed and lived.</p>
+    <h2>By continent</h2>
+    <p class="sub">Countries I've been to, the share of each continent's people who live in them (Natural Earth population estimates), and cities over 300,000 people within 20 miles of somewhere I've been.</p>
+    <table id="contTable"></table>
+    <h2 style="margin-top:36px">Counties &amp; states</h2>
+    <p class="sub">A county counts once a stop or a drive goes through it. Like county-collecting sites, it's more fun to log every county you drive through: turn on <b>Edit counties</b>, then zoom in on the map and click or drag across counties to paint them, or use <b>＋ Add trip</b> to log a drive.</p>
     <div class="filters">
       <button class="btn" id="editC" aria-pressed="false">Edit counties</button>
       <button class="btn" id="copyC">Copy for data.js</button>
@@ -343,7 +348,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <div class="thead"><span></span><span>Place, in the order I went</span><span>Got there by</span><span>Arrived</span><span>Left</span><span>Stay</span><span></span></div>
     <div id="tStops"></div>
     <p><button type="button" class="btn" id="tAdd">＋ Add a stop</button></p>
-    <div class="trow"><label>Got home by<select id="tBack"><option value="drive">🚗 Drove</option><option value="fly">✈ Flew</option><option value="train">🚆 Train</option><option value="bus">🚌 Bus</option><option value="boat">⛴ Boat</option></select></label><label style="flex:1">Notes<input id="tNote" placeholder="What you did, who you saw (optional)"></label></div>
+    <div class="trow"><label>Got home by<select id="tBack"><option value="drive">🚗 Car / bus</option><option value="train">🚆 Train</option><option value="fly">✈ Plane</option><option value="boat">⛴ Boat</option></select></label><label style="flex:1">Notes<input id="tNote" placeholder="What you did, who you saw (optional)"></label></div>
     <p class="note" id="tMsg"></p>
     <div class="tacts"><button type="button" class="btn" id="tDel" hidden>Delete trip</button><span style="flex:1"></span><button type="button" class="btn" id="tCancel">Cancel</button><button type="button" class="btn pri" id="tSave">Save trip</button></div>
   </form>
@@ -354,6 +359,6 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=5"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>
