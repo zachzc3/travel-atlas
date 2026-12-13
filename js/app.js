@@ -217,15 +217,6 @@ function openRegion(f) {
   info.classList.add("on");
   if (hasDetail) $("#goDetail").onclick = () => openDetail(f.p.a3);
 }
-function cycleRegion(id) {
-  const e = store.get("regions", {});
-  const cur = provLevel.get(id)?.lvl || 0, nxt = (cur + 1) % 5;
-  if (nxt === 0 && provAuto.has(id)) e[id] = 0; else if (nxt === 0) delete e[id]; else e[id] = nxt;
-  if (provAuto.has(id) && nxt === provAuto.get(id).lvl) delete e[id];
-  store.set("regions", e); computeProv(); paint(); renderRegions(); stats();
-  const f = provinces.find(x => x.p.id === id);
-  $("#editNote").textContent = `${f.p.n}, ${f.p.c}: ${LVN[provLevel.get(id)?.lvl || 0] || "not visited"}`;
-}
 
 /* ---------- map ---------- */
 const svg = d3.select("#map"), vp = d3.select("#vp");
@@ -244,6 +235,7 @@ const zoom = d3.zoom().scaleExtent([1, 60]).on("zoom", e => {
   vp.attr("transform", e.transform); zk = e.transform.k; sizeMarks();
 });
 let zk = 1;
+zoom.filter(e => e.type === "wheel" || (!e.ctrlKey && !e.button && (!editing || e.shiftKey)));
 svg.call(zoom).on("dblclick.zoom", null);
 $("#zin").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.8);
 $("#zout").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
@@ -254,6 +246,7 @@ function sizeMarks() {
   vp.selectAll(".place").attr("r", d => (d.lvl >= 4 ? 5.5 : d.lvl === 3 ? 4.2 : 3.4) / Math.sqrt(k) + (k > 6 ? 0.6 : 0) / k);
   vp.selectAll(".bk").attr("r", function (d) { return this.dataset.r ? +this.dataset.r / Math.sqrt(k) : (d.done ? 4.2 : 2.6) / Math.sqrt(k); });
   vp.selectAll(".blab").attr("font-size", 11 / k).attr("stroke-width", 3 / k).attr("dy", -6 / k);
+  vp.selectAll(".olab").attr("display", function () { return +this.dataset.rank <= +this.dataset.base * k * k ? null : "none"; }).attr("dy", -8 / k);
   vp.selectAll(".city").attr("r", function () { return +this.dataset.r / Math.sqrt(k); });
   d3.select("#trav").attr("r", 6 / k); d3.select("#halo").attr("r", 15 / k);
 }
@@ -284,10 +277,10 @@ function computeLevels() {
     o.lvl = Math.max(o.lvl, p.lvl); if (p.st === "visited") o.lk = false; o.places.push(p); countyAuto.set(f.id, o);
   });
   countyLevel = new Map(countyAuto);
-  const ed = edits();
-  Object.entries(ed).forEach(([id, l]) => {
+  const mine = store.get("counties", {});
+  Object.entries(edits()).forEach(([id, l]) => {
     if (!l) countyLevel.delete(id);
-    else { const a = countyAuto.get(id); countyLevel.set(id, { ...(a || { places: [] }), lvl: Math.max(l, a && !a.lk ? a.lvl : 0), lk: false, hand: true }); }
+    else { const a = countyAuto.get(id); countyLevel.set(id, { ...(a || { places: [] }), lvl: id in mine ? l : Math.max(l, a && !a.lk ? a.lvl : 0), lk: false, hand: true }); }
   });
   // logged counties also count toward their states
   countyLevel.forEach((o, id) => {
@@ -326,7 +319,9 @@ function drawBase() {
     } else {
       g.selectAll(".prov").data(provinces).join("path").attr("class", "county prov").attr("d", path)
         .on("mousemove", (e, d) => { const o = provLevel.get(d.p.id); showTip(e, `<b>${esc(d.p.n)}</b>, ${esc(d.p.c)}<br><span>${esc(d.p.t || "")}</span>${o ? "<br>" + LVN[o.lvl] + (o.hand ? " (logged by hand)" : o.lk ? " (unconfirmed)" : "") : ""}`); })
-        .on("mouseleave", hideTip).on("click", (e, d) => { if (editing) cycleRegion(d.p.id); else openRegion(d); });
+        .on("mouseleave", hideTip).on("click", (e, d) => { if (!editing) openRegion(d); })
+        .on("pointerdown", (e, d) => { if (editing && !e.shiftKey) { e.preventDefault(); painting = true; paintUnit("regions", d.p.id); } })
+        .on("pointerenter", (e, d) => { if (editing && painting) paintUnit("regions", d.p.id); });
       g.append("path").attr("class", "mesh").attr("d", path(provMesh)).attr("stroke-opacity", .55).attr("stroke-width", .3);
       g.append("path").attr("class", "mesh st").attr("d", path(topojson.mesh(world, world.objects.countries, (a, b) => a !== b))).attr("stroke-width", .9).attr("stroke-opacity", .9);
       if (detail) {
@@ -340,7 +335,9 @@ function drawBase() {
     path = d3.geoPath(proj);
     g.selectAll(".county").data(counties).join("path").attr("class", "county").attr("d", path)
       .on("mousemove", (e, d) => { const o = countyLevel.get(d.id); showTip(e, `<b>${esc(d.properties.name)} County</b>, ${esc(stateName(d.id))}${o ? "<br>" + LVN[o.lvl] + (o.hand ? " (county log)" : o.lk ? " (unconfirmed)" : "") : ""}${POP[d.id] ? "<br>" + d3.format(",")(POP[d.id]) + " people" : ""}`); })
-      .on("mouseleave", hideTip).on("click", (e, d) => { if (editing) cycleCounty(d.id); else openCounty(d); });
+      .on("mouseleave", hideTip).on("click", (e, d) => { if (!editing) openCounty(d); })
+      .on("pointerdown", (e, d) => { if (editing && !e.shiftKey) { e.preventDefault(); painting = true; paintUnit("counties", d.id); } })
+      .on("pointerenter", (e, d) => { if (editing && painting) paintUnit("counties", d.id); });
     g.append("path").attr("class", "mesh st").attr("d", path(topojson.mesh(us, us.objects.states, (a, b) => a !== b))).attr("stroke-width", 1.1).attr("stroke-opacity", .9);
     g.append("path").attr("class", "mesh").attr("d", path(nationUS)).attr("stroke-width", 1.1);
   }
@@ -349,7 +346,9 @@ function drawBase() {
 
 /* ---------- population & highway layers ---------- */
 const popColor = d3.scaleSequentialLog([1000, 5e6], t => d3.interpolateRgb("#e8eef2", "#1f4e79")(t)).clamp(true);
-const cityNear = c => PLACES.some(p => shown(p) && geoMi({ lat: c[1], lon: c[2] }, p) < 20);
+const cityCounty = c => c._fips !== undefined ? c._fips : (c._fips = (counties.find(f => inBB(f, { lat: c[1], lon: c[2] }) && d3.geoContains(f, [c[2], c[1]])) || { id: null }).id);
+const cityNear = c => (c[3] === US && cityCounty(c) && countyLevel.has(cityCounty(c))) || PLACES.some(p => shown(p) && geoMi({ lat: c[1], lon: c[2] }, p) < 20);
+function resetCityBeen() { CITIES.forEach(c => delete c._been); }
 function drawPop() {
   const g = d3.select("#popg"); g.selectAll("*").remove();
   if (!opt.pop || mode === "usa" || !CITIES.length) return;
@@ -466,8 +465,26 @@ function bucketItems(list) {
     return o;
   });
 }
+function addLabels(items) { // items: [{x, y, t, rank, base}]
+  d3.select("#olab").selectAll("text").data(items).join("text").attr("class", "blab olab").attr("text-anchor", "middle")
+    .attr("x", d => d.x).attr("y", d => d.y).attr("data-rank", d => d.rank).attr("data-base", d => d.base).text(d => d.t);
+}
 function drawBucket() {
   const g = d3.select("#bucketg");
+  d3.select("#olab").selectAll("*").remove();
+  if (g.attr("data-kind") !== opt.bucket + mode) { g.selectAll("*").remove(); g.attr("data-kind", opt.bucket + mode); }
+  if (opt.bucket === "cities") {
+    const rs = d3.scaleSqrt([1e5, 3.6e7], [1.5, 13]);
+    const data = CITIES.map((c, i) => ({ c, rank: i + 1, been: c._been ?? (c._been = cityNear(c)) })).filter(d => xy(d.c[2], d.c[1]));
+    g.selectAll("circle").data(data, d => d.c[0] + d.c[3]).join("circle").attr("class", "bk city2")
+      .attr("cx", d => xy(d.c[2], d.c[1])[0]).attr("cy", d => xy(d.c[2], d.c[1])[1]).attr("data-r", d => rs(d.c[4]))
+      .attr("fill", d => d.been ? "var(--accent)" : "#1f4e79").attr("fill-opacity", d => d.been ? .65 : .32)
+      .on("mousemove", (e, d) => showTip(e, `<b>${esc(d.c[0])}</b>, ${esc(d.c[3] === US ? "USA" : d.c[3])}<br>${d3.format(",")(d.c[4])} people${d.been ? "<br>✓ Been there" : "<br>Not yet"}`))
+      .on("mouseleave", hideTip);
+    const us = mode === "usa";
+    addLabels(data.map((d, i) => ({ x: xy(d.c[2], d.c[1])[0], y: xy(d.c[2], d.c[1])[1], t: d.c[0], rank: i + 1, base: us ? 18 : 28 })));
+    sizeMarks(); return;
+  }
   if (opt.bucket === "metros") {
     const rs = d3.scaleSqrt([5e4, 2e7], [2.2, 16]);
     const data = metroStats().map(m => { const fs = counties.filter(c => m.counties.includes(c.id)); m.cen = d3.geoCentroid({ type: "FeatureCollection", features: fs }); return m; }).filter(m => xy(...m.cen));
@@ -476,6 +493,7 @@ function drawBucket() {
       .attr("fill", d => d.been ? "var(--accent)" : "#1f4e79").attr("fill-opacity", d => d.been ? .6 : .3)
       .on("mousemove", (e, d) => showTip(e, `<b>${esc(d.name)}</b><br>#${d.rank} · ${d3.format(",")(d.pop)} people<br>${d.been ? `✓ Been: ${d.got} of ${d.counties.length} counties (${Math.round(d.share * 100)}% of its people)` : "Not yet"}`))
       .on("mouseleave", hideTip);
+    addLabels(data.map(d => ({ x: xy(...d.cen)[0], y: xy(...d.cen)[1], t: shortMetro(d.name).replace(/,.*$/, ""), rank: d.rank, base: mode === "usa" ? 22 : 8 })));
     sizeMarks(); return;
   }
   const items = opt.bucket ? bucketItems(opt.bucket).filter(d => xy(d.lon, d.lat)) : [];
@@ -553,6 +571,7 @@ const scrub = $("#scrub");
 function setMode(m) {
   mode = m; $("#mWorld").setAttribute("aria-pressed", m === "world"); $("#mUSA").setAttribute("aria-pressed", m === "usa"); $("#mReg").setAttribute("aria-pressed", m === "regions");
   svg.call(zoom.transform, d3.zoomIdentity); drawBase(); legend();
+  if (editing) { if (m === "world") setEditing(false); else $("#editWhat").textContent = m === "regions" ? "states & provinces" : "counties"; }
 }
 $("#mWorld").onclick = () => setMode("world");
 $("#mUSA").onclick = () => { if (playing) pause(); started = false; setMode("usa"); };
@@ -771,26 +790,81 @@ function renderPlaces() {
 
 /* ---------- counties tab ---------- */
 let editing = false, sortKey = "pct", sortDir = -1;
-function cycleCounty(id) {
-  const e = store.get("counties", {});
-  const cur = countyLevel.get(id)?.lvl || 0;
-  const nxt = (cur + 1) % 5;
-  if (nxt === 0 && countyAuto.has(id)) e[id] = 0; else if (nxt === 0) delete e[id]; else e[id] = nxt;
-  if (countyAuto.has(id) && nxt === countyAuto.get(id).lvl) delete e[id];
-  store.set("counties", e); computeLevels(); paint(); renderCounties(); renderMetros(); stats();
-  const d = counties.find(c => c.id === id);
-  $("#editNote").textContent = `${d.properties.name} County, ${stateName(id)}: ${LVN[countyLevel.get(id)?.lvl || 0] || "not visited"}`;
+let painting = false, brush = 2, undoStack = [], refreshT = null;
+addEventListener("pointerup", () => { painting = false; });
+const changeCount = () => Object.keys(store.get("counties", {})).length + Object.keys(store.get("regions", {})).length;
+function baselineOf(kind, id) {
+  const log = kind === "counties" ? COUNTY_LOG : (typeof REGION_LOG !== "undefined" ? REGION_LOG : {});
+  const a = kind === "counties" ? countyAuto.get(id) : provAuto.get(id);
+  const auto = a ? a.lvl : 0;
+  return id in log ? (log[id] ? Math.max(log[id], a && !a.lk ? a.lvl : 0) : 0) : auto;
 }
-$("#editC").onclick = () => {
-  editing = !editing; $("#editC").setAttribute("aria-pressed", editing); $("#editC").classList.toggle("pri", editing);
-  $("#editNote").textContent = editing ? "Click counties (USA map) or states and provinces (Regions map) to cycle: passed → visited → stayed → lived → none." : "";
-  if (editing) { if (playing) pause(); started = false; if (mode === "world") setMode("usa"); $("#map").scrollIntoView({ behavior: "smooth", block: "center" }); }
-};
-$("#copyC").onclick = () => {
-  const s = "const COUNTY_LOG = " + JSON.stringify(edits()) + ";\nconst REGION_LOG = " + JSON.stringify(regionEdits()) + ";";
-  navigator.clipboard?.writeText(s).then(() => $("#editNote").textContent = "Copied. Paste it over the COUNTY_LOG line in js/data.js.", () => prompt("Copy this into js/data.js:", s));
-};
-$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); computeLevels(); computeProv(); paint(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
+function setUnit(kind, id, lvl, record = true) {
+  const e = store.get(kind, {}), prev = e[id];
+  if (lvl === baselineOf(kind, id)) delete e[id]; else e[id] = lvl;
+  if (e[id] === prev) return false;
+  if (record) undoStack.push({ kind, id, prev });
+  store.set(kind, e);
+  return true;
+}
+function paintUnit(kind, id) {
+  if (!setUnit(kind, id, brush)) return;
+  if (kind === "counties") computeLevels(); else computeProv();
+  paint(); editStatus();
+  const nm = kind === "counties" ? (d => `${d.properties.name} County, ${stateName(id)}`)(counties.find(c => c.id === id)) : (f => `${f.p.n}, ${f.p.c}`)(provinces.find(f => f.p.id === id));
+  $("#editMsg").textContent = `${nm} → ${brush ? LVN[brush] : "not visited"}`;
+  clearTimeout(refreshT); refreshT = setTimeout(afterEdit, 300);
+}
+function afterEdit() { resetCityBeen(); if (opt.bucket === "cities" || opt.bucket === "metros") drawBucket(); if (opt.pop) drawPop(); computeProv(); renderCounties(); renderMetros(); renderRegions(); stats(); }
+function undoEdit() {
+  const u = undoStack.pop(); if (!u) return;
+  const e = store.get(u.kind, {}); if (u.prev === undefined) delete e[u.id]; else e[u.id] = u.prev; store.set(u.kind, e);
+  computeLevels(); computeProv(); paint(); editStatus(); afterEdit();
+}
+function editStatus() {
+  const n = changeCount();
+  $("#editCount").textContent = n ? `${n} change${n > 1 ? "s" : ""} in this browser` : "No changes yet";
+  $("#undoE").disabled = !undoStack.length;
+  $$("#brush button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.l === brush));
+}
+function setEditing(on) {
+  editing = on;
+  $("#editbar").hidden = !on; $("#mEdit").setAttribute("aria-pressed", on);
+  $("#editC").setAttribute("aria-pressed", on); $("#editC").classList.toggle("pri", on);
+  $("#map").classList.toggle("editing", on);
+  if (on) {
+    if (playing) pause(); started = false; info.classList.remove("on");
+    if (mode === "world") setMode("usa");
+    $("#editWhat").textContent = mode === "regions" ? "states & provinces" : "counties";
+    $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  editStatus();
+}
+$("#mEdit").onclick = () => setEditing(!editing);
+$("#editC").onclick = () => setEditing(!editing);
+$("#doneE").onclick = () => setEditing(false);
+$("#undoE").onclick = undoEdit;
+$$("#brush button").forEach(b => b.onclick = () => { brush = +b.dataset.l; editStatus(); });
+addEventListener("keydown", e => { if (editing && (e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); undoEdit(); } });
+function saveDialog() {
+  const n = changeCount();
+  infob.innerHTML = `<h3>Save to the live site</h3><p class="note">${n ? `You have ${n} change${n > 1 ? "s" : ""}.` : "No changes yet."} They're saved in this browser right away, but the public site only shows what's in <code>js/data.js</code>.</p>
+    <p class="note">To publish them, copy your log and send it to Claude, or paste it over the <code>COUNTY_LOG</code> and <code>REGION_LOG</code> lines in <code>js/data.js</code> on GitHub.</p>
+    <p><button class="btn pri" id="copyLog">Copy my county log</button></p><p class="note" id="copyMsg"></p>`;
+  info.classList.add("on");
+  $("#copyLog").onclick = copyLog;
+}
+function logText() {
+  const sortObj = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort());
+  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";";
+}
+function copyLog() {
+  const t = logText();
+  navigator.clipboard?.writeText(t).then(() => { const m = $("#copyMsg") || $("#editNote"); m.textContent = "Copied. Paste it to Claude or into js/data.js."; }, () => prompt("Copy this:", t));
+}
+$("#saveE").onclick = saveDialog;
+$("#copyC").onclick = copyLog;
+$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); undoStack = []; computeLevels(); computeProv(); paint(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
 function renderCounties() {
   const rows = states.filter(s => +s.id <= 56).map(s => {
     const total = counties.filter(c => c.id.slice(0, 2) === s.id).length;

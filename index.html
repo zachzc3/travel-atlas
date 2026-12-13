@@ -72,6 +72,15 @@ h1 span{color:var(--accent)}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:36px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
 .chip input{accent-color:var(--accent);margin:0}
 .chip select{border:0;background:none;font-weight:600;font-size:13px;cursor:pointer}
+.editbtn{position:absolute;top:10px;right:10px;color:var(--ink);font-size:14px}
+.editbtn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+#editbar{position:absolute;top:54px;left:10px;right:10px;max-width:760px;background:var(--card);border:2px solid var(--accent);border-radius:12px;padding:10px 12px;display:grid;gap:8px;box-shadow:0 12px 30px -18px #0008;z-index:2}
+#editbar[hidden]{display:none}
+.eb-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#brush button{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+#brush button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#map.editing{cursor:crosshair}
+#editMsg{color:var(--ink);font-weight:600}
 .zoomb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px}
 .zoomb button{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;font-weight:700}
 .legend{position:absolute;left:10px;bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:3px}
@@ -181,7 +190,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
   <div class="mapcard">
     <svg id="map" role="img" aria-label="Map of places visited">
       <defs id="defs"></defs>
-      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
+      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="olab"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
     </svg>
     <div class="maptools">
       <div class="seg" role="group" aria-label="Map">
@@ -195,10 +204,27 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <label class="chip"><input type="checkbox" id="oHwy"> Highways</label>
       <label class="chip"><input type="checkbox" id="oPop"> Population</label>
       <label class="chip">Overlay <select id="oBucket" aria-label="Bucket-list overlay">
-        <option value="">None</option><option value="parks">National parks</option><option value="unesco">UNESCO &amp; wonders</option>
+        <option value="">None</option><option value="metros">Major metros (US)</option><option value="cities">Cities</option><option value="parks">National parks</option><option value="unesco">UNESCO &amp; wonders</option>
         <option value="michelin">Michelin stars</option><option value="food">Top 101 food</option><option value="stadiums">NFL &amp; MLB stadiums</option>
-        <option value="metros">US metro areas</option><option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
+        <option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
         <option value="americana">Peak Americana</option></select></label>
+    </div>
+    <button class="chip editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
+    <div id="editbar" hidden>
+      <div class="eb-row"><b>Editing <span id="editWhat">counties</span></b><span class="note">Click or drag to paint · Shift-drag to pan · Ctrl+Z to undo</span></div>
+      <div class="eb-row">
+        <div class="seg" id="brush" role="group" aria-label="Paint with">
+          <button data-l="4"><i class="sw" style="background:var(--lived)"></i>Lived</button>
+          <button data-l="3"><i class="sw" style="background:var(--stayed)"></i>Stayed</button>
+          <button data-l="2" aria-pressed="true"><i class="sw" style="background:var(--visited)"></i>Visited</button>
+          <button data-l="1"><i class="sw" style="background:var(--passed)"></i>Passed</button>
+          <button data-l="0"><i class="sw" style="background:var(--land);border:1px solid var(--border)"></i>Erase</button>
+        </div>
+        <button class="btn" id="undoE" disabled>Undo</button>
+        <button class="btn" id="saveE">Save to site…</button>
+        <button class="btn pri" id="doneE">Done</button>
+      </div>
+      <div class="eb-row note"><span id="editCount"></span><span id="editMsg"></span></div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="zoomb"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zre" aria-label="Reset view">⟲</button></div>
@@ -286,6 +312,6 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+<script src="js/app.js?v=5"></script>
 </body>
 </html>

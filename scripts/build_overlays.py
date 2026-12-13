@@ -31,10 +31,10 @@ pop.update({'09001': 957419, '09003': 899498, '09005': 185186, '09007': 164245, 
 json.dump(pop, open('data/population.json', 'w'), separators=(',', ':'))
 print(len(pop), sum(v for k, v in pop.items() if not k.startswith('091')))
 
-# World cities with 300k+ people (Natural Earth populated places), optional 3rd argument.
+# World cities with 300k+ people (US cities from 100k) (Natural Earth populated places), optional 3rd argument.
 if len(sys.argv) > 3:
     feats = json.load(open(sys.argv[3], encoding='utf8'))['features']
     cities = sorted(([f['properties']['name'], round(f['geometry']['coordinates'][1], 3), round(f['geometry']['coordinates'][0], 3), f['properties']['adm0name'], int(f['properties']['pop_max'])]
-                     for f in feats if f['properties']['pop_max'] >= 300000), key=lambda r: -r[4])
+                     for f in feats if f['properties']['pop_max'] >= 300000 or (f['properties']['adm0name'] == 'United States of America' and f['properties']['pop_max'] >= 100000)), key=lambda r: -r[4])
     json.dump(cities, open('data/cities.json', 'w', encoding='utf8'), separators=(',', ':'), ensure_ascii=False)
     print(len(cities), cities[:3])
