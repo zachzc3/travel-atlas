@@ -773,6 +773,8 @@ function counter(lim) {
 
 /* ---------- calendar ---------- */
 let calCells = null, calGeo = null;
+let calBy = "trip";
+const CONT_COL = { "North America": "#c8553d", "South America": "#d99a2b", "Europe": "#3d6fa8", "Africa": "#8c6a3f", "Asia": "#4c8c4a", "Oceania": "#7a5ca6" };
 function buildCalendar() {
   const years = d3.range(2017, dateOf(T_END).getUTCFullYear() + 1);
   const cs = 12, gap = 26, lw = 46, w = lw + 54 * cs, rowH = 7 * cs + gap;
@@ -800,20 +802,33 @@ function buildCalendar() {
   calCells = svgC.append("g").selectAll("rect").data(cells).join("rect").attr("class", "cell")
     .attr("x", d => d.x).attr("y", d => d.y).attr("width", cs).attr("height", cs).attr("rx", 2)
     .attr("fill", d => {
+      if (d.inf && calBy === "continent") { const c = CONT_COL[contOf(d.inf.h.s.c)] || "#999"; return d.inf.lived ? d3.color(c).copy({ opacity: .25 }) : stOf(d.inf.h.s, d.inf.h.t) === "likely" ? d3.color(c).copy({ opacity: .6 }) : c; }
       if (d.inf) { const st = stOf(d.inf.h.s, d.inf.h.t); return d.inf.lived ? d3.color(d.inf.h.t.color).copy({ opacity: .35 }) : st === "likely" ? d3.color(d.inf.h.t.color).copy({ opacity: .6 }) : d.inf.h.t.color; }
       if (d.n > today) return "transparent";
       const b = baseAt(d.n); return b.n === "Phoenix" ? "var(--line)" : "color-mix(in srgb,var(--line) 70%,var(--lived) 12%)";
     })
     .attr("stroke", d => !d.inf && d.pl && opt.ghost ? "var(--plan)" : null).attr("stroke-dasharray", d => !d.inf && d.pl && opt.ghost ? "2 1.5" : null)
     .on("mousemove", (e, d) => {
-      const w = d.inf ? `${esc(d.inf.h.s.n)} · ${esc(d.inf.h.t.name)}${stOf(d.inf.h.s, d.inf.h.t) === "likely" ? " (unconfirmed)" : ""}` : d.pl && opt.ghost ? `Planned: ${esc(d.pl.s.n)} · ${esc(d.pl.t.name)}` : d.n > today ? "" : (b => `${b.note === "Home" ? "Home" : esc(b.note)}, ${esc(b.n)}`)(baseAt(d.n));
+      const w = d.inf ? `${esc(d.inf.h.s.n)}${calBy === "continent" && contOf(d.inf.h.s.c) ? ", " + contOf(d.inf.h.s.c) : ""} · ${esc(d.inf.h.t.name)}${stOf(d.inf.h.s, d.inf.h.t) === "likely" ? " (unconfirmed)" : ""}` : d.pl && opt.ghost ? `Planned: ${esc(d.pl.s.n)} · ${esc(d.pl.t.name)}` : d.n > today ? "" : (b => `${b.note === "Home" ? "Home" : esc(b.note)}, ${esc(b.n)}`)(baseAt(d.n));
       showTip(e, `<b>${fmt(d.n, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</b><br>${w}`);
     })
     .on("mouseleave", hideTip)
     .on("click", (e, d) => { if (mode !== "world") setMode("world"); started = true; pause(); seek(d.n + 0.5); $("#map").scrollIntoView({ behavior: "smooth", block: "center" }); });
   svgC.append("rect").attr("id", "ph").attr("width", cs + 2).attr("height", cs + 2).attr("rx", 3).attr("display", "none");
-  // trip legend
+  $("#calBy").innerHTML = [["trip", "Trip"], ["continent", "Continent"]].map(([v, l]) => `<button data-cb="${v}" aria-pressed="${calBy === v}">${l}</button>`).join("");
+  $$("#calBy button").forEach(b => b.onclick = () => { calBy = b.dataset.cb; buildCalendar(); movePlayhead(); });
   const lg = $("#triplegend"); lg.innerHTML = "";
+  if (calBy === "continent") {
+    const days = {}; cells.forEach(c => { if (c.inf && !c.inf.lived) { const ct = contOf(c.inf.h.s.c); if (ct) days[ct] = (days[ct] || 0) + 1; } });
+    Object.keys(CONT_COL).forEach(ct => {
+      const b = document.createElement("button"); b.className = "tl" + (days[ct] ? "" : " none");
+      b.innerHTML = `<i style="background-color:${CONT_COL[ct]}"></i>${ct} <span class="note">${days[ct] || 0} day${days[ct] === 1 ? "" : "s"}</span>`;
+      b.onclick = () => setMode({ "North America": "namerica", "South America": "samerica", Europe: "europe", Africa: "africa", Asia: "asia", Oceania: "oceania" }[ct]);
+      lg.append(b);
+    });
+    return;
+  }
+  // trip legend
   TRIPS.filter(t => okSt(t.status) && t.stops.some(s => s.d0)).sort((a, b) => dayN(a.stops.find(s => s.d0).d0) - dayN(b.stops.find(s => s.d0).d0)).forEach(t => {
     const b = document.createElement("button"); b.className = "tl" + (t.status === "likely" ? " lk" : "");
     b.innerHTML = `<i style="background-color:${t.color}"></i>${esc(t.name)} <span class="note">${t.year}</span>`;

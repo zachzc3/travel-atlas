@@ -155,6 +155,7 @@ h2{font:800 26px/1.15 Fraunces,Georgia,serif;margin:0 0 6px}
 .cal-y{font:700 13px Inter,sans-serif;fill:var(--ink)}
 .cal-m{font:500 10.5px Inter,sans-serif;fill:var(--mute)}
 #ph{fill:none;stroke:var(--ink);stroke-width:2px;pointer-events:none}
+.calbar{display:flex;align-items:center;gap:10px;margin:0 0 12px}.tl.none{opacity:.45}
 .triplegend{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .tl{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 11px 4px 6px;font-size:13px;cursor:pointer;min-height:32px}
 .tl i{width:14px;height:14px;border-radius:50%;flex:none}
@@ -299,7 +300,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
   <section class="pane" id="p-calendar">
     <h2>Every day on the road</h2>
-    <p class="sub">Each square is a day, colored by trip. Lighter squares are days at home, at school or in London. Click any day to jump the map there, or click a trip below to replay just that trip.</p>
+    <p class="sub">Each square is a day, colored by trip or by continent. Lighter squares are days at home, at school or in London. Click any day to jump the map there, or click a trip below to replay just that trip.</p>
+    <div class="calbar"><span class="note">Color by</span><div class="seg" role="group" aria-label="Color by" id="calBy"></div></div>
     <div id="cal"></div>
     <div class="triplegend" id="triplegend"></div>
   </section>
@@ -381,6 +383,6 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=6"></script>
-<script src="js/app.js?v=18"></script>
+<script src="js/app.js?v=19"></script>
 </body>
 </html>
