@@ -678,7 +678,35 @@ let curT = 0, playing = false, started = false, speed = 1, lastTs = 0, camTrip =
 const scrub = $("#scrub");
 const lower48 = () => ({ type: "FeatureCollection", features: states.filter(f => +f.id <= 56 && !["02", "15"].includes(f.id)) });
 const VIEWS = { usa: () => zoomToBounds(path.bounds(lower48()), 40, 3.3), europe: () => fitPts([{ lon: -11, lat: 35 }, { lon: 32, lat: 61 }], 700), asia: () => fitPts([{ lon: 66, lat: -9 }, { lon: 146, lat: 50 }], 700) };
+function statsScoped() {
+  const [label, inS] = SCOPES[scope];
+  const ps = PLACES.filter(p => shown(p) && inS(p.c)), conf = ps.filter(p => p.st === "visited");
+  const extra = (a, b) => a > b ? `<small>incl. ${a - b} unconfirmed</small>` : "<small>&nbsp;</small>";
+  const box = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat"><b>${v}</b><span>${l}</span>${x}</div>`;
+  const nights = new Set(); HOLDS.forEach(h => { if (h.s.lvl === "stayed" && inS(h.s.c)) for (let d = Math.floor(h.a); d < Math.floor(h.e); d++) nights.add(d); });
+  const trips = TRIPS.filter(t => okSt(t.status) && t.stops.some(s => inS(s.c) && okSt(stOf(s, t))));
+  let h = "";
+  if (scope === "usa") {
+    const popUS = d3.sum(Object.entries(POP), ([k, v]) => +k.slice(0, 2) <= 56 ? v : 0), popGot = d3.sum([...countyLevel.keys()], k => POP[k] || 0);
+    const ms = METROS.length ? metroStats() : [];
+    h = box(stateLv.size, "US states", "<small>of 50 + DC</small>") + box(countyLevel.size, "US counties", `<small>of ${d3.format(",")(counties.length)} (${Math.round(countyLevel.size / counties.length * 100)}%)</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
+      (popUS ? box(Math.round(popGot / 1e6) + "M", "people live in my counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
+      (ms.length ? box(ms.slice(0, 100).filter(m => m.been).length, "of the 100 biggest US metros", `<small>${ms.filter(m => m.been).length} of ${ms.length} metros overall</small>`) : "");
+  } else {
+    const names = [...new Set(countries.map(c => c.properties.name))].filter(n => inS(n) && CTRY[n]);
+    const been = names.filter(n => countryLv.has(n)), beenC = new Set(conf.map(p => p.c));
+    const pop = d3.sum(names, n => CTRY[n][0]), popB = d3.sum(been, n => CTRY[n][0]);
+    const prov = provinces ? provinces.filter(f => provLevel.has(f.p.id) && inS(f.p.c)).length : "…";
+    h = box(been.length, "countries", been.length > beenC.size ? `<small>of ${names.length} · incl. ${been.length - beenC.size} unconfirmed</small>` : `<small>of ${names.length}</small>`) + box(prov, "states &amp; provinces") + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
+      box(popB > 1e9 ? (popB / 1e9).toFixed(2) + "B" : Math.round(popB / 1e6) + "M", "people live in those countries", `<small>${pop ? Math.round(popB / pop * 100) : 0}% of ${label === "Asia" ? "Asians" : "Europeans"}</small>`);
+  }
+  h += box(trips.length, "trips", "<small>with a stop here</small>") + box(nights.size, "nights here", "<small>on dated trips</small>");
+  $("#stats").innerHTML = `<div class="scopehd">${label}<a href="#" id="scopeAll">see the whole world</a></div>` + h;
+  $("#scopeAll").onclick = e => { e.preventDefault(); setMode("world"); };
+}
+function setScope(m) { scope = SCOPES[m] ? m : "world"; $$("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === scope)); stats(); }
 function setMode(m) {
+  setScope(m);
   if (globe) { if (m === "world") spinTo(-96, 30, 1); else if (m === "usa") spinTo(-97, 39, 3.2); else if (m === "europe") spinTo(12, 50, 3.5); else if (m === "asia") spinTo(105, 22, 2.2); return; }
   if (m === "world") svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
   else if (VIEWS[m]) VIEWS[m]();
@@ -808,7 +836,10 @@ function playTrip(t) {
 }
 
 /* ---------- stats ---------- */
+let scope = "world";
+const SCOPES = { world: ["The world", () => true], usa: ["The USA", c => c === US], europe: ["Europe", c => (CTRY[c] ? CTRY[c][1] : CONTINENT[c]) === "Europe"], asia: ["Asia", c => (CTRY[c] ? CTRY[c][1] : CONTINENT[c]) === "Asia"] };
 function stats() {
+  if (scope !== "world") return statsScoped();
   const ps = PLACES.filter(shown), conf = PLACES.filter(p => p.st === "visited");
   const cs = new Set(ps.map(p => p.c)), csC = new Set(conf.map(p => p.c));
   const ss = new Set([...stateLv.keys()]), ssC = new Set([...stateLv].filter(([, o]) => !o.lk).map(([k]) => k));
@@ -820,12 +851,12 @@ function stats() {
     for (let i = 1; i < pts.length; i++) miles += geoMi(pts[i - 1], pts[i]);
   });
   const nights = new Set(); HOLDS.forEach(h => { if (h.s.lvl === "stayed") for (let d = Math.floor(h.a); d < Math.floor(h.e); d++) nights.add(d); });
-  const counties = [...countyLevel.values()].length;
+  const nCo = countyLevel.size;
   const popUS = d3.sum(Object.entries(POP), ([k, v]) => +k.slice(0, 2) <= 56 ? v : 0), popGot = d3.sum([...countyLevel.keys()], k => POP[k] || 0);
   const extra = (a, b) => a > b ? `<small>incl. ${a - b} unconfirmed</small>` : "<small>&nbsp;</small>";
   const box = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat"><b>${v}</b><span>${l}</span>${x}</div>`;
   $("#stats").innerHTML = box(cs.size, "countries", extra(cs.size, csC.size)) + box(cont.size, "continents") + box(ss.size, "US states", extra(ss.size, ssC.size)) +
-    box(provinces ? provLevel.size : "…", "states &amp; provinces", `<small>worldwide</small>`) + box(counties, "US counties", `<small>of 3,143</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
+    box(provinces ? provLevel.size : "…", "states &amp; provinces", `<small>worldwide</small>`) + box(nCo, "US counties", `<small>of ${d3.format(",")(counties.length)}</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
     (popUS ? box(Math.round(popGot / 1e6) + "M", "people live in my counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
     (METROS.length ? (ms => box(ms.slice(0, 100).filter(m => m.been).length, "of the 100 biggest US metros", `<small>${ms.filter(m => m.been).length} of ${ms.length} metros overall</small>`))(metroStats()) : "") + box(Math.round(miles / 1000) + "k", "miles traveled", "<small>as the crow flies</small>") + box(nights.size, "nights away", "<small>on dated trips</small>");
 }
@@ -858,17 +889,17 @@ function startFresh() {
 }
 function renderTrips() {
   const anyLk = TRIPS.some(t => t.status === "likely" || t.stops.some(s => s.st === "likely")) || BASES.some(b => b.status === "likely");
-  $("#oLikely").closest("label").hidden = !anyLk;
   $$(".freshBtn").forEach(b => (b.textContent = fresh() ? "Bring back the original trips" : "Start fresh…"));
   const hidden = store.get("trips", []).filter(t => t.deleted);
   $("#hiddenTrips").innerHTML = hidden.length ? `${hidden.length} deleted trip${hidden.length > 1 ? "s" : ""} hidden · <a href="#" id="unhide">bring back</a>` : "";
   if (hidden.length) $("#unhide").onclick = e => { e.preventDefault(); store.set("trips", store.get("trips", []).filter(t => !t.deleted)); mergeMyTrips(); refresh(); drawRoutes(); };
   TRIPS.forEach(t => { if (t.kindName && !KIND_LABEL[t.kind]) KIND_LABEL[t.kind] = t.kindName; });
   const kk = t => t.kind === "study" ? "education" : t.kind;
-  const kinds = [["all", "All"], ...[...new Set(TRIPS.filter(t => t.status !== "planned").map(kk))].map(k => [k, kindLabel(k)]), ...(TRIPS.some(t => t.status === "planned") ? [["planned", "Didn't go"]] : [])];
+  const kinds = [["all", "All"], ...[...new Set(TRIPS.filter(t => t.status !== "planned").map(kk))].map(k => [k, kindLabel(k)])];
   $("#tripFilters").innerHTML = `<div class="seg" role="group">${kinds.map(([k, l]) => `<button data-k="${k}" aria-pressed="${k === tripFilter}">${l}</button>`).join("")}</div>`;
   $$("#tripFilters button").forEach(b => b.onclick = () => { tripFilter = b.dataset.k; renderTrips(); });
-  const list = TRIPS.filter(t => tripFilter === "all" ? t.status !== "planned" : tripFilter === "planned" ? t.status === "planned" : kk(t) === tripFilter && t.status !== "planned")
+  if (tripFilter !== "all" && !kinds.some(([k]) => k === tripFilter)) tripFilter = "all";
+  const list = TRIPS.filter(t => t.status !== "planned" && (tripFilter === "all" || kk(t) === tripFilter))
     .sort((a, b) => (b.year || 0) - (a.year || 0) || ((b.stops[0].d0 && dayN(b.stops[0].d0)) || 0) - ((a.stops[0].d0 && dayN(a.stops[0].d0)) || 0));
   $("#tripGrid").innerHTML = list.map(t => {
     const ctry = [...new Set(t.stops.map(s => s.c === US ? s.s : s.c))];
@@ -889,7 +920,7 @@ function renderTrips() {
 function showTrip(t) {
   if (playing) pause(); started = false;
   if (mode !== "world") setMode("world");
-  if (t.status === "planned" && !opt.ghost) { opt.ghost = true; $("#oGhost").checked = true; refresh(); }
+  if (t.status === "planned" && !opt.ghost) { opt.ghost = true; refresh(); }
   drawRoutes(); revealPlaces(); paint(); updateNow();
   d3.selectAll("#routes .route").attr("opacity", d => d && d !== t ? 0.15 : 1).attr("stroke-width", d => d === t ? 3 : 1.6);
   fitTrip(t, 800); $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1357,8 +1388,11 @@ function renderPassport() {
   const stNames = states.filter(f => +f.id <= 56).map(f => f.properties.name), usPop = d3.sum(stNames, n => stPop[n] || 0);
   const sb = stNames.filter(n => stateLv.has(n)).sort();
   const sp = d3.sum(sb, n => stPop[n] || 0);
-  h += `<h2 style="margin-top:36px">United States</h2><div class="stats pp">${[[sb.length, `states <small>of 50 + DC</small>`], [(sp / 1e6).toFixed(0) + "M", `people live in them <small>${Math.round(sp / usPop * 100)}% of Americans</small>`]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
-  h += `<div class="stamps">${sb.map(n => card(FLAG("us-" + (ST_ABBR[n.toLowerCase()] || "").toLowerCase()), n, stateLv.get(n), stPop[n] ? d3.format(".2~s")(stPop[n]).replace("G", "B") + " people" : "")).join("")}</div>`;
+  const stCo = {}, stGot = {}; counties.forEach(f => { const n = stateName(f.id); if (n) stCo[n] = (stCo[n] || 0) + 1; });
+  [...countyLevel.keys()].forEach(f => { const n = stateName(f); if (n) stGot[n] = (stGot[n] || 0) + 1; });
+  const coTot = d3.sum(stNames, n => stCo[n] || 0), coGot = d3.sum(stNames, n => stGot[n] || 0);
+  h += `<h2 style="margin-top:36px">United States</h2><div class="stats pp">${[[sb.length, `states <small>of 50 + DC</small>`], [coGot, `counties <small>of ${d3.format(",")(coTot)} (${Math.round(coGot / coTot * 100)}%)</small>`], [(sp / 1e6).toFixed(0) + "M", `people live in them <small>${Math.round(sp / usPop * 100)}% of Americans</small>`]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+  h += `<div class="stamps">${sb.map(n => card(FLAG("us-" + (ST_ABBR[n.toLowerCase()] || "").toLowerCase()), n, stateLv.get(n), `${stGot[n] || 0} of ${stCo[n] || 0} counties (${stCo[n] ? Math.round((stGot[n] || 0) / stCo[n] * 100) : 0}%)` + (stPop[n] ? " · " + d3.format(".2~s")(stPop[n]).replace("G", "B") + " people" : ""))).join("")}</div>`;
   const miss = stNames.filter(n => !stateLv.has(n)).sort();
   if (miss.length) h += `<p class="note" style="margin-top:12px"><b>Still to go:</b> ${miss.map(esc).join(", ")}</p>`;
   el.innerHTML = h;
@@ -1437,8 +1471,6 @@ function refresh() {
 }
 $("#oRoutes").onchange = e => { opt.routes = e.target.checked; drawRoutes(); };
 $("#oStates").onchange = e => { opt.states = e.target.checked; applyLevel(); };
-$("#oGhost").onchange = e => { opt.ghost = e.target.checked; drawRoutes(); drawPlaces(); legend(); buildCalendar(); movePlayhead(); };
-$("#oLikely").onchange = e => { opt.likely = e.target.checked; if (playing) pause(); started = false; refresh(); };
 $("#oBucket").onchange = e => { opt.bucket = e.target.value; drawBucket(); };
 $("#oHwy").onchange = e => { opt.hwy = e.target.checked; drawHwy(); legend(); };
 $("#oPop").onchange = e => { opt.pop = e.target.checked; paint(); drawPop(); legend(); };

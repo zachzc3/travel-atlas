@@ -73,6 +73,7 @@ h1 span{color:var(--accent)}
 .chip input{accent-color:var(--accent);margin:0}
 .chip select{border:0;background:none;font-weight:600;font-size:13px;cursor:pointer}
 .editbtn{color:var(--ink)}
+.scopehd{grid-column:1/-1;font:600 15px/1.2 var(--serif,Georgia),serif;display:flex;gap:12px;align-items:baseline}.scopehd a{font:13px var(--sans,inherit);color:var(--muted,#8a7a6a)}
 .tb-gap{flex:1}
 .lake{fill:var(--ocean);stroke:var(--border);stroke-width:.4px;vector-effect:non-scaling-stroke;pointer-events:none}
 .globe-edge{fill:none;stroke:var(--border);stroke-width:1.2px;pointer-events:none}
@@ -227,12 +228,11 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     </svg>
     <div class="maptools">
       <div class="seg" role="group" aria-label="Jump to">
-        <button id="globeBtn" aria-pressed="false" title="Spin the globe">🌐 Globe</button><button data-view="world">World</button><button data-view="usa">USA</button><button data-view="europe">Europe</button><button data-view="asia">Asia</button>
+        <button id="globeBtn" aria-pressed="false" title="Spin the globe">🌐 Globe</button><button data-view="world" aria-pressed="true">World</button><button data-view="usa">USA</button><button data-view="europe">Europe</button><button data-view="asia">Asia</button>
       </div>
       <label class="chip"><input type="checkbox" id="oStates" checked> US states</label>
       <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
-      <label class="chip"><input type="checkbox" id="oGhost"> Trips I didn't take</label>
-      <label class="chip"><input type="checkbox" id="oLikely" checked> Unconfirmed</label>
+
       <label class="chip"><input type="checkbox" id="oHwy"> Highways</label>
       <label class="chip"><input type="checkbox" id="oPop"> Population</label>
       <label class="chip">Overlay <select id="oBucket" aria-label="Bucket-list overlay">
@@ -379,6 +379,6 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=6"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>
