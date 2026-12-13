@@ -306,7 +306,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <h2>Trips</h2>
     <p class="sub">Every trip in the folders, newest first. "Unconfirmed" means the notes have real flights and prices but nothing proves the trip happened; edit <code>js/data.js</code> to confirm or remove it.</p>
     <div class="filters" id="tripFilters"></div>
-    <p><button class="btn pri addTrip">＋ Add a trip</button> <button class="btn freshBtn">Start fresh…</button> <span class="note">List the places in the order you went and how you got to each; drives follow the highways and count every county on the way.</span></p>
+    <p><button class="btn pri addTrip">＋ Add a trip</button> <button class="btn freshBtn">Start fresh…</button> <span class="note" id="hiddenTrips"></span> <span class="note">List the places in the order you went and how you got to each; drives follow the highways and count every county on the way.</span></p>
     <div class="grid" id="tripGrid"></div>
   </section>
 
@@ -364,13 +364,13 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 <dialog id="tripDlg">
   <form method="dialog" onsubmit="return false">
     <h2 id="tripTitle">Add a trip</h2>
-    <div class="trow"><label>Name<input id="tName" placeholder="e.g. Texas road trip"></label><label>Type<select id="tKind"></select></label><label>Started from<select id="tFrom"></select></label></div>
+    <div class="trow"><label>Name<input id="tName" placeholder="e.g. Texas road trip"></label><label>Type<select id="tKind"></select></label><label>Started from<select id="tFrom"></select></label><label>Status<select id="tStatus"><option value="visited">Been</option><option value="likely">Unconfirmed</option><option value="planned">Didn't go</option></select></label></div>
     <div class="thead"><span></span><span>Place, in the order I went</span><span>Got there by</span><span>Arrived</span><span>Left</span><span>Stay</span><span></span></div>
     <div id="tStops"></div>
     <p><button type="button" class="btn" id="tAdd">＋ Add a stop</button></p>
     <div class="trow"><label>Got home by<select id="tBack"><option value="drive">🚗 Car / bus</option><option value="train">🚆 Train</option><option value="fly">✈ Plane</option><option value="boat">⛴ Boat</option></select></label><label style="flex:1">Notes<input id="tNote" placeholder="What you did, who you saw (optional)"></label></div>
     <p class="note" id="tMsg"></p>
-    <div class="tacts"><button type="button" class="btn" id="tDel" hidden>Delete trip</button><span style="flex:1"></span><button type="button" class="btn" id="tCancel">Cancel</button><button type="button" class="btn pri" id="tSave">Save trip</button></div>
+    <div class="tacts"><button type="button" class="btn" id="tDel" hidden>Delete trip</button><button type="button" class="btn" id="tRestore" hidden>Restore original</button><span style="flex:1"></span><button type="button" class="btn" id="tCancel">Cancel</button><button type="button" class="btn pri" id="tSave">Save trip</button></div>
   </form>
 </dialog>
 <footer class="wrap">Built from my own trip-planning maps, schedules and spreadsheets, plus my mob-rule county map. Population: US Census Bureau Vintage 2024 county estimates and Natural Earth populated places. Highways: Natural Earth roads. Map data: Natural Earth and the US Census Bureau (via world-atlas and us-atlas); world regions and districts from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a> (Natural Earth and geoBoundaries, CC BY 4.0).</footer>
@@ -379,6 +379,6 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=6"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

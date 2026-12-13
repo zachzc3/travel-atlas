@@ -31,11 +31,18 @@ const okSt = st => st === "visited" || (st === "likely" && opt.likely);
 
 /* ---------- derive places ---------- */
 const BUILT = TRIPS.slice();
+// my trips (from data.js MY_TRIPS, then this browser) replace a built-in trip with the same id; {id, deleted} hides one
+function myTripsAll() {
+  const m = new Map();
+  [...(typeof MY_TRIPS !== "undefined" ? MY_TRIPS : []), ...store.get("trips", [])].forEach(t => m.set(t.id, t));
+  return [...m.values()];
+}
+const isBuiltIn = id => BUILT.some(t => t.id === id);
 function mergeMyTrips() {
   TRIPS.length = 0;
-  if (!fresh()) TRIPS.push(...BUILT);
-  const local = store.get("trips", []), ids = new Set(local.map(t => t.id));
-  TRIPS.push(...(typeof MY_TRIPS !== "undefined" ? MY_TRIPS : []).filter(t => !ids.has(t.id)), ...local);
+  const mine = myTripsAll(), byId = new Map(mine.map(t => [t.id, t]));
+  if (!fresh()) BUILT.forEach(t => { const o = byId.get(t.id); if (!o) TRIPS.push(t); else if (!o.deleted) TRIPS.push(o); });
+  TRIPS.push(...mine.filter(t => !t.deleted && !isBuiltIn(t.id)));
   TRIPS.forEach((t, i) => { t.color = t.status === "planned" ? "var(--plan)" : PAL[i % PAL.length]; });
 }
 mergeMyTrips();
@@ -853,6 +860,9 @@ function renderTrips() {
   const anyLk = TRIPS.some(t => t.status === "likely" || t.stops.some(s => s.st === "likely")) || BASES.some(b => b.status === "likely");
   $("#oLikely").closest("label").hidden = !anyLk;
   $$(".freshBtn").forEach(b => (b.textContent = fresh() ? "Bring back the original trips" : "Start fresh…"));
+  const hidden = store.get("trips", []).filter(t => t.deleted);
+  $("#hiddenTrips").innerHTML = hidden.length ? `${hidden.length} deleted trip${hidden.length > 1 ? "s" : ""} hidden · <a href="#" id="unhide">bring back</a>` : "";
+  if (hidden.length) $("#unhide").onclick = e => { e.preventDefault(); store.set("trips", store.get("trips", []).filter(t => !t.deleted)); mergeMyTrips(); refresh(); drawRoutes(); };
   TRIPS.forEach(t => { if (t.kindName && !KIND_LABEL[t.kind]) KIND_LABEL[t.kind] = t.kindName; });
   const kk = t => t.kind === "study" ? "education" : t.kind;
   const kinds = [["all", "All"], ...[...new Set(TRIPS.filter(t => t.status !== "planned").map(kk))].map(k => [k, kindLabel(k)]), ...(TRIPS.some(t => t.status === "planned") ? [["planned", "Didn't go"]] : [])];
@@ -870,7 +880,7 @@ function renderTrips() {
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
       <div class="stops">${t.mine || t.stops.some(s => s.by) ? t.stops.map(s => `${s.by ? `<span class="by" title="${esc(BY.find(b => b[0] === byOf(s.by))?.[1].slice(2) || "")}">${BY.find(b => b[0] === byOf(s.by))?.[1].slice(0, 2) || ""}</span>` : "→ "}${esc(s.n)}`).join(" ") : uniq.slice(0, 14).map(esc).join(" → ") + (uniq.length > 14 ? " …" : "")}</div>
       <div class="note">${esc(ctry.join(" · "))}</div>
-      <div class="acts">${t.status !== "planned" && t.stops.some(s => s.d0) ? `<button class="btn pri" data-play="${t.id}">▶ Replay trip</button>` : ""}<button class="btn" data-show="${t.id}">Show on map</button>${t.mine ? `<button class="btn" data-edit="${t.id}">Edit</button>` : ""}</div></article>`;
+      <div class="acts">${t.status !== "planned" && t.stops.some(s => s.d0) ? `<button class="btn pri" data-play="${t.id}">▶ Replay trip</button>` : ""}<button class="btn" data-show="${t.id}">Show on map</button><button class="btn" data-edit="${t.id}">✎ Edit</button></div></article>`;
   }).join("");
   $$("[data-play]").forEach(b => b.onclick = () => playTrip(TRIPS.find(t => t.id === b.dataset.play)));
   $$("[data-show]").forEach(b => b.onclick = () => showTrip(TRIPS.find(t => t.id === b.dataset.show)));
@@ -1085,6 +1095,7 @@ function stopRow(s = {}) {
     <select class="tlv" title="How long">${[["passed", "Passed through"], ["visited", "Visited"], ["stayed", "Stayed the night"]].map(([v, l]) => `<option value="${v}"${(s.lvl || "visited") === v ? " selected" : ""}>${l}</option>`).join("")}</select>
     <span class="tmv"><button type="button" class="tup" title="Move up">↑</button><button type="button" class="tdn" title="Move down">↓</button><button type="button" class="trm" title="Remove stop">✕</button></span>`;
   const inp = row.querySelector(".tp"), box = row.querySelector(".sug");
+  if (s.lat != null) { row._orig = s; row._q0 = inp.value; }
   box.id = "sg" + Math.random().toString(36).slice(2); inp.dataset.sug = box.id;
   inp.onfocus = () => loadTowns(); inp.oninput = () => suggest(inp); inp.onblur = () => setTimeout(() => (box.innerHTML = ""), 150);
   row.querySelector(".tup").onclick = () => { row.previousElementSibling && row.parentNode.insertBefore(row, row.previousElementSibling); numberStops(); };
@@ -1098,18 +1109,24 @@ function openTripForm(t) {
   editingTrip = t || null;
   $("#tName").value = t ? t.name : ""; fillKinds(t ? (t.kind === "study" ? "education" : t.kind) : "trip"); $("#tNote").value = t ? t.note || "" : "";
   $("#tFrom").innerHTML = `<option value="">Home at the time</option>` + [...new Set(BASES.map(b => b.n))].map(n => `<option${t && t.from === n ? " selected" : ""}>${esc(n)}</option>`).join("");
-  $("#tBack").value = t ? byOf(t.backBy || "drive") : "drive";
-  $("#tStops").innerHTML = ""; (t ? t.stops : [{}, {}]).forEach(s => $("#tStops").append(stopRow(s))); numberStops();
-  $("#tMsg").textContent = ""; $("#tDel").hidden = !t; $("#tripTitle").textContent = t ? "Edit trip" : "Add a trip";
+  $("#tStatus").value = t ? t.status : "visited";
+  // older trips don't say how each leg was traveled: short legs inside one country → car/bus, the rest → plane
+  const guess = (a, b) => a && b && a.c === b.c && geoMi(a, b) < 400 ? "drive" : "fly";
+  const home0 = t ? (t.from ? baseByName(t.from) : baseAt(t.stops[0]?.d0 ? dayN(t.stops[0].d0) - 1 : today)) : null;
+  const home0c = home0 && { ...home0, c: home0.c || US };
+  $("#tBack").value = t ? byOf(t.backBy || (t.mine ? "drive" : guess(t.stops[t.stops.length - 1], home0c))) : "drive";
+  $("#tStops").innerHTML = ""; (t ? t.stops.map((s, i) => s.by ? s : { ...s, by: guess(i ? t.stops[i - 1] : home0c, s) }) : [{}, {}]).forEach(s => $("#tStops").append(stopRow(s))); numberStops();
+  const edited = t && isBuiltIn(t.id) && myTripsAll().some(x => x.id === t.id);
+  $("#tMsg").textContent = t && !t.mine ? "Saving keeps your version of this trip in place of the original." : ""; $("#tDel").hidden = !t; $("#tRestore").hidden = !edited; $("#tripTitle").textContent = t ? "Edit trip" : "Add a trip";
   $("#tripDlg").showModal(); loadTowns();
 }
 async function saveTrip() {
   const msg = $("#tMsg"), rows = $$("#tStops .tstop");
-  const raw = rows.map(r => ({ q: r.querySelector(".tp").value.trim(), by: r.querySelector(".tby").value, d0: r.querySelector(".td0").value || null, d1: r.querySelector(".td1").value || null, lvl: r.querySelector(".tlv").value })).filter(s => s.q);
+  const raw = rows.map(r => ({ orig: r._orig && r.querySelector(".tp").value.trim() === r._q0 ? r._orig : null, q: r.querySelector(".tp").value.trim(), by: r.querySelector(".tby").value, d0: r.querySelector(".td0").value || null, d1: r.querySelector(".td1").value || null, lvl: r.querySelector(".tlv").value })).filter(s => s.q);
   if (!raw.length) { msg.textContent = "Add at least one place."; return; }
   msg.textContent = "Looking up places…";
   await loadTowns();
-  const res = raw.map(s => resolvePlace(s.q)), bad = raw.filter((s, i) => !res[i]);
+  const res = raw.map(s => s.orig ? { name: s.orig.n, n: s.orig.n, lat: s.orig.lat, lon: s.orig.lon, c: s.orig.c, s: s.orig.s, note: s.orig.note, st: s.orig.st } : resolvePlace(s.q)), bad = raw.filter((s, i) => !res[i]);
   if (bad.length) { msg.textContent = `Couldn't find ${bad.map(b => `"${b.q}"`).join(", ")}. Try "Town, ST", "Town, Country" or "lat, lon".`; return; }
   const from = $("#tFrom").value, d0 = raw.find(s => s.d0)?.d0;
   const home = from ? baseByName(from) : baseAt(d0 ? dayN(d0) - 1 : today);
@@ -1118,13 +1135,15 @@ async function saveTrip() {
   const simp = pts => pts.filter((p, i) => i % 2 === 0).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
   const stops = raw.map((s, i) => {
     const r = res[i], prev = i ? res[i - 1] : { lat: home.lat, lon: home.lon };
-    const st = { n: r.name.replace(/,.*$/, ""), lat: +r.lat.toFixed(4), lon: +r.lon.toFixed(4), c: r.c, d0: s.d0, d1: s.d1 || s.d0, lvl: s.lvl, by: s.by };
+    const st = { n: r.n || r.name.replace(/,.*$/, ""), lat: +r.lat.toFixed(4), lon: +r.lon.toFixed(4), c: r.c, d0: s.d0, d1: s.d1 || s.d0, lvl: s.lvl, by: s.by };
     if (r.s) st.s = r.s;
+    if (r.note) st.note = r.note;
+    if (r.st && $("#tStatus").value === "likely") st.st = r.st;
     if (s.by === "drive") { const pts = route(prev, r); st.p = simp(pts.slice(1, -1)); st.cs = countiesAlong(pts); st.mi = Math.round(d3.sum(d3.pairs(pts), ([a, b]) => d3.geoDistance(a, b)) * MI); }
     return st;
   });
   const t = { id: editingTrip ? editingTrip.id : "my-" + Date.now().toString(36), name: $("#tName").value.trim() || `${stops[0].n}${stops.length > 1 ? " to " + stops[stops.length - 1].n : ""}`,
-    year: d0 ? +d0.slice(0, 4) : new Date().getFullYear(), kind: $("#tKind").value === "__new" ? "trip" : $("#tKind").value, kindName: kindLabel($("#tKind").value), status: "visited", note: $("#tNote").value.trim(), stops, mine: true };
+    year: d0 ? +d0.slice(0, 4) : new Date().getFullYear(), kind: $("#tKind").value === "__new" ? "trip" : $("#tKind").value, kindName: kindLabel($("#tKind").value), status: $("#tStatus").value, note: $("#tNote").value.trim(), stops, mine: true };
   if (from) t.from = from;
   t.backBy = $("#tBack").value;
   if (t.backBy === "drive") { const last = res[res.length - 1], pts = route(last, home); t.backP = simp(pts.slice(1, -1)); t.backCs = countiesAlong(pts); }
@@ -1137,13 +1156,16 @@ async function saveTrip() {
   showTrip(TRIPS.find(x => x.id === t.id));
 }
 function deleteTrip() {
-  if (!editingTrip || !confirm(`Delete "${editingTrip.name}" from this browser?`)) return;
-  store.set("trips", store.get("trips", []).filter(x => x.id !== editingTrip.id));
+  if (!editingTrip || !confirm(`Delete "${editingTrip.name}"?`)) return;
+  const rest = store.get("trips", []).filter(x => x.id !== editingTrip.id);
+  const keepHidden = isBuiltIn(editingTrip.id) || (typeof MY_TRIPS !== "undefined" && MY_TRIPS.some(x => x.id === editingTrip.id));
+  store.set("trips", keepHidden ? [...rest, { id: editingTrip.id, deleted: true, mine: true }] : rest);
   $("#tripDlg").close(); mergeMyTrips(); refresh(); drawRoutes(); flash("Trip deleted.");
 }
 function flash(t) { const f = $("#flash"); f.textContent = t; f.hidden = false; clearTimeout(f._t); f._t = setTimeout(() => (f.hidden = true), 6000); }
 $("#tAdd").onclick = () => { $("#tStops").append(stopRow({ d0: $$("#tStops .td1").pop()?.value || "" })); numberStops(); };
-$("#tSave").onclick = saveTrip; $("#tDel").onclick = deleteTrip; $("#tCancel").onclick = () => $("#tripDlg").close();
+$("#tSave").onclick = saveTrip;
+$("#tRestore").onclick = () => { if (!editingTrip) return; store.set("trips", store.get("trips", []).filter(x => x.id !== editingTrip.id)); $("#tripDlg").close(); mergeMyTrips(); refresh(); drawRoutes(); flash("Restored the original trip."); }; $("#tDel").onclick = deleteTrip; $("#tCancel").onclick = () => $("#tripDlg").close();
 $$(".addTrip").forEach(b => b.onclick = () => openTripForm());
 $$(".freshBtn").forEach(b => b.onclick = startFresh);
 fillKinds("trip");
@@ -1219,7 +1241,7 @@ function saveDialog() {
 }
 function logText() {
   const sortObj = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort());
-  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";\nconst MY_TRIPS = " + JSON.stringify(TRIPS.filter(t => t.mine).map(({ color, ...t }) => t)) + ";" + (fresh() ? "\nconst FRESH = true; // started fresh: built-in trips and logs are off" : "");
+  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";\nconst MY_TRIPS = " + JSON.stringify(myTripsAll().map(({ color, ...t }) => t)) + ";" + (fresh() ? "\nconst FRESH = true; // started fresh: built-in trips and logs are off" : "");
 }
 function copyLog() {
   const t = logText();
