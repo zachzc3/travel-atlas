@@ -1373,6 +1373,7 @@ function renderContinents() {
 const FLAG = c => `https://flagcdn.com/w80/${c}.png`;
 function renderPassport() {
   const el = $("#passport"); if (!el || !countries || !Object.keys(CTRY).length) return;
+  el.onclick = e => { const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); document.getElementById(g.dataset.goto)?.scrollIntoView({ behavior: "smooth" }); } };
   const names = [...new Set(countries.map(c => c.properties.name))].filter(n => CTRY[n]);
   const worldPop = d3.sum(names, n => CTRY[n][0]);
   const been = names.filter(n => countryLv.has(n));
@@ -1381,10 +1382,15 @@ function renderPassport() {
   const popB = d3.sum(been, n => CTRY[n][0]);
   const conts = ["North America", "South America", "Europe", "Asia", "Africa", "Oceania"];
   let h = `<div class="stats pp">${[[been.length, `countries <small>of ${names.length} (${Math.round(been.length / names.length * 100)}%)</small>`], [new Set(been.map(n => CTRY[n][1])).size, "continents <small>of 7</small>"], [(popB / 1e9).toFixed(2) + "B", `people live in them <small>${Math.round(popB / worldPop * 100)}% of the world</small>`]].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+  const slug = ct => "pp-" + ct.toLowerCase().replace(/ /g, "-"), fmtP = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : Math.round(v / 1e6) + "M";
+  h += `<div class="stats pp ppc">${conts.map(ct => {
+    const cs = names.filter(n => CTRY[n][1] === ct), b = cs.filter(n => countryLv.has(n)), pc = d3.sum(cs, n => CTRY[n][0]), pb = d3.sum(b, n => CTRY[n][0]);
+    return `<a class="stat${b.length ? "" : " none"}" href="#passport" data-goto="${slug(ct)}"><b>${b.length}<em> / ${cs.length}</em></b><span>${ct}</span><small>${Math.round(b.length / cs.length * 100)}% of countries · ${fmtP(pb)} people (${pc ? Math.round(pb / pc * 100) : 0}%)</small></a>`;
+  }).join("")}</div>`;
   conts.forEach(ct => {
     const cs = names.filter(n => CTRY[n][1] === ct), b = cs.filter(n => countryLv.has(n)).sort((a, z) => (firstYear(a) || 9999) - (firstYear(z) || 9999));
     const pc = d3.sum(cs, n => CTRY[n][0]), pb = d3.sum(b, n => CTRY[n][0]);
-    h += `<h3 class="pph">${ct} <span class="note">${b.length} of ${cs.length} countries · ${(pb / 1e6).toFixed(0)}M of ${(pc / 1e6).toFixed(0)}M people (${pc ? Math.round(pb / pc * 100) : 0}%)</span></h3>`;
+    h += `<h3 class="pph" id="${slug(ct)}">${ct} <span class="note">${b.length} of ${cs.length} countries · ${(pb / 1e6).toFixed(0)}M of ${(pc / 1e6).toFixed(0)}M people (${pc ? Math.round(pb / pc * 100) : 0}%)</span></h3>`;
     h += b.length ? `<div class="stamps">${b.map(n => card(CTRY[n][2] ? FLAG(CTRY[n][2]) : "", n === US ? "United States" : n, countryLv.get(n), firstYear(n) ? "since " + firstYear(n) : "")).join("")}</div>` : `<p class="note">Not yet.</p>`;
   });
   // US states
