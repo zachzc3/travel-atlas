@@ -232,21 +232,34 @@ const defs = d3.select("#defs");
 });
 
 const zoom = d3.zoom().scaleExtent([1, 60]).on("zoom", e => {
-  vp.attr("transform", e.transform); zk = e.transform.k; sizeMarks();
+  vp.attr("transform", e.transform); zk = e.transform.k; zt = e.transform; sizeMarks();
 });
-let zk = 1;
+let zk = 1, zt = d3.zoomIdentity;
 zoom.filter(e => e.type === "wheel" || (!e.ctrlKey && !e.button && (!editing || e.shiftKey)));
 svg.call(zoom).on("dblclick.zoom", null);
 $("#zin").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.8);
 $("#zout").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
 $("#zre").onclick = () => svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
 
+// overlay labels: biggest first, skip any that would overlap one already shown or fall off screen
+function placeLabels() {
+  const nodes = d3.select("#olab").selectAll("text").nodes(); if (!nodes.length) return;
+  const W = svg.node().clientWidth, H = svg.node().clientHeight, k = zk, max = 70, put = [];
+  nodes.forEach(n => {
+    const d = n.__data__, [x, y] = zt.apply([d.x, d.y]);
+    const w = d.t.length * 6.3 + 6, h = 14, b = [x - w / 2, y - 22, x + w / 2, y - 22 + h];
+    const ok = put.length < max && x > 0 && x < W && y > 18 && y < H && !put.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    if (ok) put.push(b);
+    n.setAttribute("display", ok ? "inline" : "none");
+  });
+  d3.select("#olab").selectAll("text").style("font-size", 11 / k + "px").style("stroke-width", 3 / k + "px").attr("dy", -9 / k);
+}
 function sizeMarks() {
   const k = zk;
   vp.selectAll(".place").attr("r", d => (d.lvl >= 4 ? 5.5 : d.lvl === 3 ? 4.2 : 3.4) / Math.sqrt(k) + (k > 6 ? 0.6 : 0) / k);
   vp.selectAll(".bk").attr("r", function (d) { return this.dataset.r ? +this.dataset.r / Math.sqrt(k) : (d.done ? 4.2 : 2.6) / Math.sqrt(k); });
-  vp.selectAll(".blab").attr("font-size", 11 / k).attr("stroke-width", 3 / k).attr("dy", -6 / k);
-  vp.selectAll(".olab").attr("display", function () { return +this.dataset.rank <= +this.dataset.base * k * k ? null : "none"; }).attr("dy", -8 / k);
+  vp.selectAll(".blab").style("font-size", 11 / k + "px").style("stroke-width", 3 / k + "px").attr("dy", -6 / k);
+  placeLabels();
   vp.selectAll(".city").attr("r", function () { return +this.dataset.r / Math.sqrt(k); });
   d3.select("#trav").attr("r", 6 / k); d3.select("#halo").attr("r", 15 / k);
 }
@@ -277,6 +290,11 @@ function computeLevels() {
     o.lvl = Math.max(o.lvl, p.lvl); if (p.st === "visited") o.lk = false; o.places.push(p); countyAuto.set(f.id, o);
   });
   countyLevel = new Map(countyAuto);
+  allDrives().forEach(dv => (dv.c || []).forEach((id, i) => {
+    const end = i === 0 || i === dv.c.length - 1, o = countyLevel.get(id);
+    const lvl = Math.max(o ? (o.lk ? 0 : o.lvl) : 0, end ? 2 : 1);
+    countyLevel.set(id, { ...(o || { places: [] }), lvl, lk: false, hand: true, drive: true });
+  }));
   const mine = store.get("counties", {});
   Object.entries(edits()).forEach(([id, l]) => {
     if (!l) countyLevel.delete(id);
@@ -408,6 +426,7 @@ function revealPlaces() {
   d3.selectAll(".place").classed("hide", d => d.st !== "planned" && lim !== Infinity && !(d.first <= lim));
 }
 function drawRoutes() {
+  drawDrives();
   const g = d3.select("#routes"); g.selectAll("*").remove();
   const gg = d3.select("#ghosts"); gg.selectAll("*").remove();
   if (opt.ghost) TRIPS.filter(t => t.status === "planned" && (mode !== "usa" || t.stops.every(s => s.c === US))).forEach(t => {
@@ -467,7 +486,7 @@ function bucketItems(list) {
 }
 function addLabels(items) { // items: [{x, y, t, rank, base}]
   d3.select("#olab").selectAll("text").data(items).join("text").attr("class", "blab olab").attr("text-anchor", "middle")
-    .attr("x", d => d.x).attr("y", d => d.y).attr("data-rank", d => d.rank).attr("data-base", d => d.base).text(d => d.t);
+    .attr("x", d => d.x).attr("y", d => d.y).text(d => d.t);
 }
 function drawBucket() {
   const g = d3.select("#bucketg");
@@ -716,8 +735,8 @@ function stats() {
   const box = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat"><b>${v}</b><span>${l}</span>${x}</div>`;
   $("#stats").innerHTML = box(cs.size, "countries", extra(cs.size, csC.size)) + box(cont.size, "continents") + box(ss.size, "US states", extra(ss.size, ssC.size)) +
     box(provinces ? provLevel.size : "…", "states &amp; provinces", `<small>worldwide</small>`) + box(counties, "US counties", `<small>of 3,143</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
-    (popUS ? box((popGot / 1e6).toFixed(1) + "M", "people live in my counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
-    (METROS.length ? (ms => box(ms.slice(0, 100).filter(m => m.been).length + "/100", "biggest US metros", `<small>${ms.filter(m => m.been).length} of ${ms.length} metros overall</small>`))(metroStats()) : "") + box(Math.round(miles / 1000) + "k", "miles traveled", "<small>as the crow flies</small>") + box(nights.size, "nights away", "<small>on dated trips</small>");
+    (popUS ? box(Math.round(popGot / 1e6) + "M", "people live in my counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
+    (METROS.length ? (ms => box(ms.slice(0, 100).filter(m => m.been).length, "of the 100 biggest US metros", `<small>${ms.filter(m => m.been).length} of ${ms.length} metros overall</small>`))(metroStats()) : "") + box(Math.round(miles / 1000) + "k", "miles traveled", "<small>as the crow flies</small>") + box(nights.size, "nights away", "<small>on dated trips</small>");
 }
 function legend() {
   const rows = [4, 3, 2, 1].map(l => `<div><i class="sw" style="background:${LVC[l]}"></i>${LVN[l]}</div>`).join("");
@@ -788,11 +807,137 @@ function renderPlaces() {
   });
 }
 
+/* ---------- drives: route between two places along the highway network ---------- */
+const ST_ABBR = { alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE", "district of columbia": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY" };
+const ABBR_ST = Object.fromEntries(Object.entries(ST_ABBR).map(([n, a]) => [a, n.replace(/\b\w/g, c => c.toUpperCase())]));
+let TOWNS = null, townsP = null, ROAD = null;
+const loadTowns = () => townsP || (townsP = d3.json("data/towns.json").then(t => (TOWNS = t)));
+const allDrives = () => [...(typeof DRIVE_LOG !== "undefined" ? DRIVE_LOG : []), ...store.get("drives", [])];
+const norm = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(st\.?|saint)\s/, "saint ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+function resolvePlace(text) {
+  text = text.trim(); if (!text) return null;
+  let [name, st] = text.split(",").map(x => x.trim());
+  if (!st) { // "Denver Colorado" / "Denver CO"
+    const m = text.match(/^(.*?)\s+([A-Za-z]{2}|[A-Za-z ]+)$/);
+    if (m) { const a = m[2].length === 2 ? m[2].toUpperCase() : ST_ABBR[m[2].toLowerCase().trim()]; if (a && ABBR_ST[a]) { name = m[1]; st = a; } }
+  } else st = st.length === 2 ? st.toUpperCase() : ST_ABBR[st.toLowerCase()] || st;
+  const q = norm(name);
+  const cm = q.match(/^(.*) (county|parish|borough)$/);
+  if (cm) { const f = counties.find(c => norm(c.properties.name) === cm[1] && (!st || ST_ABBR[stateName(c.id).toLowerCase()] === st)); if (f) { const [lon, lat] = d3.geoCentroid(f); return { name: `${f.properties.name} County, ${ST_ABBR[stateName(f.id).toLowerCase()]}`, lat, lon }; } }
+  const pick = list => list.length ? list.reduce((a, b) => (b[4] > a[4] ? b : a)) : null;
+  const inSt = TOWNS.filter(t => !st || t[1] === st);
+  const t = pick(inSt.filter(t => norm(t[0]) === q)) || pick(inSt.filter(t => norm(t[0]).startsWith(q)));
+  if (t) return { name: `${t[0]}, ${t[1]}`, lat: t[2], lon: t[3] };
+  const p = PLACES.find(p => norm(p.name) === q);
+  if (p) return { name: p.name, lat: p.lat, lon: p.lon };
+  const c = CITIES.find(c => norm(c[0]) === q);
+  return c ? { name: c[0], lat: c[1], lon: c[2] } : null;
+}
+function suggest(input) {
+  const q = norm(input.value.split(",")[0]); const box = $("#" + input.dataset.sug);
+  if (!TOWNS || q.length < 2) { box.innerHTML = ""; return; }
+  const hits = TOWNS.filter(t => norm(t[0]).startsWith(q)).slice(0, 7);
+  box.innerHTML = hits.map(t => `<button type="button" data-v="${esc(t[0])}, ${t[1]}">${esc(t[0])}, ${t[1]} <span class="note">${d3.format(".2~s")(t[4])}</span></button>`).join("");
+  box.querySelectorAll("button").forEach(b => b.onmousedown = e => { e.preventDefault(); input.value = b.dataset.v; box.innerHTML = ""; });
+}
+// graph: vertices snapped to ~1 km; Interstates preferred; loose ends joined to the nearest road within ~8 km
+function buildRoad() {
+  const key = (x, y) => Math.round(x * 100) + "," + Math.round(y * 100);
+  const idx = new Map(), X = [], Y = [], adj = [], line = [];
+  const node = (x, y, li) => { const k = key(x, y); let i = idx.get(k); if (i === undefined) { i = X.length; idx.set(k, i); X.push(x); Y.push(y); adj.push([]); line.push(li); } return i; };
+  const mi = (i, j) => d3.geoDistance([X[i], Y[i]], [X[j], Y[j]]) * MI;
+  const link = (i, j, f) => { if (i === j) return; const w = mi(i, j) * f; adj[i].push(j, w); adj[j].push(i, w); };
+  let li = 0;
+  [["interstate", 1], ["us", 1.12], ["world", 1.08]].forEach(([k, f]) => HWY[k].forEach(r => r[1].forEach(l => {
+    li++; let prev = node(l[0][0], l[0][1], li);
+    for (let n = 1; n < l.length; n++) { const cur = node(l[n][0], l[n][1], li); link(prev, cur, f); prev = cur; }
+  })));
+  const G = 0.1, grid = new Map(), gk = (x, y) => Math.floor(x / G) + "," + Math.floor(y / G);
+  X.forEach((x, i) => { const k = gk(x, Y[i]); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+  const near = (x, y, r, test) => { let best = -1, bd = Infinity; const cx = Math.floor(x / G), cy = Math.floor(y / G), s = Math.ceil(r / G);
+    for (let a = -s; a <= s; a++) for (let b = -s; b <= s; b++) (grid.get((cx + a) + "," + (cy + b)) || []).forEach(j => { const d = Math.hypot((X[j] - x) * Math.cos(y * Math.PI / 180), Y[j] - y); if (d < bd && d <= r && test(j)) { bd = d; best = j; } });
+    return best; };
+  X.forEach((x, i) => { if (adj[i].length === 2) { const j = near(x, Y[i], 0.08, j => line[j] !== line[i]); if (j >= 0) link(i, j, 1.5); } });
+  ROAD = { X, Y, adj, near };
+}
+function route(a, b) {
+  const { X, Y, adj, near } = ROAD;
+  const s = near(a.lon, a.lat, 0.6, () => true), t = near(b.lon, b.lat, 0.6, () => true);
+  const straight = [[a.lon, a.lat], [b.lon, b.lat]];
+  if (s < 0 || t < 0) return straight;
+  const h = i => d3.geoDistance([X[i], Y[i]], [X[t], Y[t]]) * MI;
+  const g = new Float64Array(X.length).fill(Infinity), from = new Int32Array(X.length).fill(-1), heap = [[h(s), s]];
+  g[s] = 0;
+  const push = it => { heap.push(it); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  while (heap.length) {
+    const [f, i] = pop(); if (i === t) break; if (f - h(i) > g[i] + 1e-9) continue;
+    const e = adj[i]; for (let n = 0; n < e.length; n += 2) { const j = e[n], ng = g[i] + e[n + 1]; if (ng < g[j]) { g[j] = ng; from[j] = i; push([ng + h(j), j]); } }
+  }
+  if (g[t] === Infinity || g[t] > 3 * d3.geoDistance([a.lon, a.lat], [b.lon, b.lat]) * MI + 50) return straight;
+  const pts = []; for (let i = t; i >= 0; i = from[i]) pts.push([X[i], Y[i]]);
+  return [[a.lon, a.lat], ...pts.reverse(), [b.lon, b.lat]];
+}
+function countiesAlong(pts) {
+  const out = []; let last = null;
+  const at = (lon, lat) => {
+    if (last && d3.geoContains(last, [lon, lat])) return last;
+    return counties.find(c => inBB(c, { lat, lon }, 0) && d3.geoContains(c, [lon, lat])) || null;
+  };
+  for (let n = 0; n < pts.length; n++) {
+    const a = pts[n], b = pts[n + 1] || a, steps = Math.max(1, Math.ceil(d3.geoDistance(a, b) * MI / 1.5));
+    for (let k = 0; k < steps; k++) { const [lon, lat] = d3.geoInterpolate(a, b)(k / steps); const f = at(lon, lat); if (f) { last = f; if (out[out.length - 1] !== f.id) out.push(f.id); } }
+  }
+  return [...new Set(out)];
+}
+async function addDrive() {
+  const raw = [$("#dFrom").value, $("#dVia").value, $("#dTo").value];
+  if (raw[0].includes(" to ") && !raw[2]) { const [f, t] = raw[0].replace(/^drove\s+(from\s+)?/i, "").split(/\s+to\s+/i); raw[0] = f; raw[2] = t; }
+  const msg = $("#driveMsg"); msg.textContent = "Finding the route…";
+  await Promise.all([loadTowns(), loadHwy()]);
+  if (!ROAD) buildRoad();
+  const stops = raw.flatMap((t, i) => i === 1 ? t.split(/;|\s+then\s+|\s+and\s+/).filter(x => x.trim()) : [t]).map(t => t.trim()).filter(Boolean);
+  if (stops.length < 2) { msg.textContent = "Type where you started and where you ended up."; return; }
+  const res = stops.map(resolvePlace), bad = stops.filter((t, i) => !res[i]);
+  if (bad.length) { msg.textContent = `Couldn't find ${bad.map(b => `"${b}"`).join(", ")}. Try "Town, ST".`; return; }
+  let pts = []; for (let i = 0; i < res.length - 1; i++) pts = pts.concat(route(res[i], res[i + 1]));
+  const c = countiesAlong(pts);
+  const miles = Math.round(d3.sum(d3.pairs(pts), ([a, b]) => d3.geoDistance(a, b)) * MI);
+  const simp = pts.filter((p, i) => i === 0 || i === pts.length - 1 || i % 2 === 0).map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+  const before = new Set(countyLevel.keys());
+  const dv = { from: res[0].name, to: res[res.length - 1].name, via: res.slice(1, -1).map(r => r.name), mi: miles, c, p: simp };
+  if (!dv.via.length) delete dv.via;
+  store.set("drives", [...store.get("drives", []), dv]);
+  undoStack.push({ kind: "drive" });
+  computeLevels(); paint(); drawDrives(); editStatus(); afterEdit(); renderDrives();
+  const added = c.filter(id => !before.has(id));
+  msg.innerHTML = `<b>${esc(dv.from)} → ${esc(dv.to)}</b>: ${miles} mi along highways, ${c.length} counties${added.length ? `, <b>${added.length} new</b>` : ", none new"}.`;
+  $("#dFrom").value = $("#dVia").value = $("#dTo").value = "";
+}
+function removeDrive(i) {
+  const ds = store.get("drives", []); ds.splice(i, 1); store.set("drives", ds);
+  computeLevels(); paint(); drawDrives(); afterEdit(); renderDrives(); editStatus();
+}
+function renderDrives() {
+  const el = $("#driveList"); if (!el) return;
+  const base = typeof DRIVE_LOG !== "undefined" ? DRIVE_LOG.length : 0, all = allDrives();
+  el.innerHTML = all.length ? all.map((d, i) => `<span class="drv">${esc(d.from.split(",")[0])} → ${d.via ? d.via.map(v => esc(v.split(",")[0])).join(" → ") + " → " : ""}${esc(d.to.split(",")[0])} <span class="note">${d.mi} mi · ${d.c.length} counties</span>${i >= base ? `<button title="Remove this drive" data-rm="${i - base}">✕</button>` : ""}</span>`).join("") : "";
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => removeDrive(+b.dataset.rm));
+}
+function drawDrives() {
+  const g = d3.select("#drives"); g.selectAll("*").remove();
+  if (!opt.routes) return;
+  g.selectAll("path").data(allDrives()).join("path").attr("class", "drive").attr("d", d => path({ type: "LineString", coordinates: d.p }))
+    .on("mousemove", (e, d) => showTip(e, `<b>Drive: ${esc(d.from)} → ${esc(d.to)}</b><br>${d.mi} mi · ${d.c.length} counties`)).on("mouseleave", hideTip);
+}
+$("#addDrive").onclick = addDrive;
+["dFrom", "dVia", "dTo"].forEach(id => { const el = $("#" + id); el.onfocus = () => loadTowns(); el.oninput = () => suggest(el); el.onblur = () => setTimeout(() => ($("#" + el.dataset.sug).innerHTML = ""), 150); el.onkeydown = e => { if (e.key === "Enter") addDrive(); }; });
+
 /* ---------- counties tab ---------- */
 let editing = false, sortKey = "pct", sortDir = -1;
 let painting = false, brush = 2, undoStack = [], refreshT = null;
 addEventListener("pointerup", () => { painting = false; });
-const changeCount = () => Object.keys(store.get("counties", {})).length + Object.keys(store.get("regions", {})).length;
+const changeCount = () => Object.keys(store.get("counties", {})).length + Object.keys(store.get("regions", {})).length + store.get("drives", []).length;
 function baselineOf(kind, id) {
   const log = kind === "counties" ? COUNTY_LOG : (typeof REGION_LOG !== "undefined" ? REGION_LOG : {});
   const a = kind === "counties" ? countyAuto.get(id) : provAuto.get(id);
@@ -818,6 +963,7 @@ function paintUnit(kind, id) {
 function afterEdit() { resetCityBeen(); if (opt.bucket === "cities" || opt.bucket === "metros") drawBucket(); if (opt.pop) drawPop(); computeProv(); renderCounties(); renderMetros(); renderRegions(); stats(); }
 function undoEdit() {
   const u = undoStack.pop(); if (!u) return;
+  if (u.kind === "drive") { const ds = store.get("drives", []); ds.pop(); store.set("drives", ds); computeLevels(); paint(); drawDrives(); editStatus(); afterEdit(); renderDrives(); return; }
   const e = store.get(u.kind, {}); if (u.prev === undefined) delete e[u.id]; else e[u.id] = u.prev; store.set(u.kind, e);
   computeLevels(); computeProv(); paint(); editStatus(); afterEdit();
 }
@@ -838,7 +984,7 @@ function setEditing(on) {
     $("#editWhat").textContent = mode === "regions" ? "states & provinces" : "counties";
     $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
   }
-  editStatus();
+  editStatus(); renderDrives();
 }
 $("#mEdit").onclick = () => setEditing(!editing);
 $("#editC").onclick = () => setEditing(!editing);
@@ -856,7 +1002,7 @@ function saveDialog() {
 }
 function logText() {
   const sortObj = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort());
-  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";";
+  return "const COUNTY_LOG = " + JSON.stringify(sortObj(edits())) + ";\nconst REGION_LOG = " + JSON.stringify(sortObj(regionEdits())) + ";\nconst DRIVE_LOG = " + JSON.stringify(allDrives()) + ";";
 }
 function copyLog() {
   const t = logText();
@@ -864,7 +1010,7 @@ function copyLog() {
 }
 $("#saveE").onclick = saveDialog;
 $("#copyC").onclick = copyLog;
-$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); undoStack = []; computeLevels(); computeProv(); paint(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
+$("#resetC").onclick = () => { if (confirm("Clear the counties and regions you logged in this browser?")) { store.set("counties", {}); store.set("regions", {}); store.set("drives", []); undoStack = []; renderDrives(); computeLevels(); computeProv(); paint(); renderCounties(); renderMetros(); renderRegions(); stats(); } };
 function renderCounties() {
   const rows = states.filter(s => +s.id <= 56).map(s => {
     const total = counties.filter(c => c.id.slice(0, 2) === s.id).length;

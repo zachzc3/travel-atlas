@@ -35,7 +35,7 @@ h1 span{color:var(--accent)}
 .hub:hover{color:var(--ink)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:20px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-.stat b{display:block;font:800 30px/1.1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.stat b{display:block;font:800 clamp(22px,2.2vw,30px)/1.1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .stat span{font-size:13px;color:var(--mute)}
 .stat small{display:block;font-size:12px;color:var(--mute)}
 /* map */
@@ -80,6 +80,12 @@ h1 span{color:var(--accent)}
 #brush button{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
 #brush button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #map.editing{cursor:crosshair}
+.ac{position:relative}.ac input{font:inherit;font-size:13px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:170px}
+.sug{position:absolute;top:100%;left:0;z-index:5;min-width:100%;display:grid;background:var(--card);border-radius:8px;box-shadow:0 10px 24px -12px #0007}
+.sug button{all:unset;cursor:pointer;padding:6px 10px;font-size:13px;white-space:nowrap}.sug button:hover{background:var(--bg)}
+.drv{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 10px}
+.drv button{all:unset;cursor:pointer;color:var(--mute);padding:0 4px}.drv button:hover{color:var(--accent)}
+.drive{fill:none;stroke:var(--accent);stroke-width:2.2px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;cursor:pointer}
 #editMsg{color:var(--ink);font-weight:600}
 .zoomb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:4px}
 .zoomb button{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:18px;font-weight:700}
@@ -190,7 +196,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
   <div class="mapcard">
     <svg id="map" role="img" aria-label="Map of places visited">
       <defs id="defs"></defs>
-      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="olab"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
+      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="drives"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="olab"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
     </svg>
     <div class="maptools">
       <div class="seg" role="group" aria-label="Map">
@@ -225,6 +231,14 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
         <button class="btn pri" id="doneE">Done</button>
       </div>
       <div class="eb-row note"><span id="editCount"></span><span id="editMsg"></span></div>
+      <div class="eb-row drive-row"><b>Add a drive</b>
+        <span class="ac"><input id="dFrom" data-sug="sFrom" placeholder="From: Denver, CO" autocomplete="off"><span class="sug" id="sFrom"></span></span>
+        <span class="ac"><input id="dVia" data-sug="sVia" placeholder="Via (optional)" autocomplete="off" style="width:120px"><span class="sug" id="sVia"></span></span>
+        <span class="ac"><input id="dTo" data-sug="sTo" placeholder="To: Colorado Springs, CO" autocomplete="off"><span class="sug" id="sTo"></span></span>
+        <button class="btn" id="addDrive">Add drive</button>
+      </div>
+      <div class="eb-row note" id="driveMsg">Follows Interstates and US highways and marks every county on the way as passed through, with the two ends as visited.</div>
+      <div class="eb-row" id="driveList"></div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="zoomb"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zre" aria-label="Reset view">⟲</button></div>
@@ -311,7 +325,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-<script src="js/data.js?v=3"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/app.js?v=6"></script>
 </body>
 </html>
