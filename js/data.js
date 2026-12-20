@@ -406,7 +406,7 @@ const TRIPS = [
     ]
   },
   {
-    id: "acc-2020", from: "Phoenix", name: "ACC Championship", year: 2020, kind: "football", status: "visited",
+    id: "acc-2020", who: ["me", "dad"], from: "Phoenix", name: "ACC Championship", year: 2020, kind: "football", status: "visited",
     note: "Notre Dame vs Clemson at Bank of America Stadium.",
     stops: [{ n: "Charlotte", lat: 35.2271, lon: -80.8431, c: US, s: "North Carolina", d0: "2020-12-18", d1: "2020-12-20", lvl: "stayed" }]
   },
@@ -911,7 +911,7 @@ const TRIPS = [
     ]
   },
   {
-    id: "title-game-2025", who: ["me"], name: "National Championship", year: 2025, kind: "football", status: "visited",
+    id: "title-game-2025", who: ["me", "dad"], name: "National Championship", year: 2025, kind: "football", status: "visited",
     note: "Notre Dame vs Ohio State at Mercedes-Benz Stadium.",
     stops: [
       { n: "Atlanta", lat: 33.749, lon: -84.388, c: US, s: "Georgia", d0: "2025-01-18", d1: "2025-01-21", lvl: "stayed" }
@@ -949,7 +949,7 @@ const TRIPS = [
     id: "arkansas-chiefs-2025", who: ["me", "dad"], name: "Notre Dame at Arkansas & Ravens at Chiefs", year: 2025, kind: "football", status: "visited",
     note: "Notre Dame at Razorback Stadium on Saturday, then the Ravens at Arrowhead on Sunday.",
     stops: [
-      { n: "Kansas City", lat: 39.0997, lon: -94.5786, c: US, s: "Missouri", d0: "2025-09-26", d1: "2025-09-26", lvl: "stayed" },
+      { n: "Overland Park", lat: 38.9822, lon: -94.6708, c: US, s: "Kansas", d0: "2025-09-26", d1: "2025-09-26", lvl: "stayed" },
       { n: "Fayetteville", lat: 36.0626, lon: -94.1574, c: US, s: "Arkansas", d0: "2025-09-27", d1: "2025-09-27", lvl: "stayed", note: "Razorback Stadium" },
       { n: "Kansas City", lat: 39.0489, lon: -94.4839, c: US, s: "Missouri", d0: "2025-09-28", d1: "2025-09-28", lvl: "visited", note: "Arrowhead Stadium" }
     ]
@@ -1082,10 +1082,10 @@ const TRIPS = [
     ]
   },
   {
-    id: "dallas-2026", who: ["me", "dad"], name: "Dallas", year: 2026, kind: "trip", status: "visited",
-    note: "A weekend in Dallas, around Fair Park.",
+    id: "dallas-2026", who: ["me", "dad"], name: "Red River Showdown", year: 2026, kind: "football", status: "visited",
+    note: "Texas vs Oklahoma at the Cotton Bowl, during the State Fair at Fair Park.",
     stops: [
-      { n: "Dallas", lat: 32.7767, lon: -96.797, c: US, s: "Texas", d0: "2026-10-09", d1: "2026-10-11", lvl: "stayed" }
+      { n: "Dallas", lat: 32.7767, lon: -96.797, c: US, s: "Texas", d0: "2026-10-09", d1: "2026-10-11", lvl: "stayed", note: "Cotton Bowl" }
     ]
   },
   {
