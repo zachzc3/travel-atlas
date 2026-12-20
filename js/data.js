@@ -36,9 +36,13 @@ const CONTINENT = {
 
 const US = "United States of America";
 
+/* Who went. Each trip lists its travelers in who: ["me", "mom", ...]; a trip without one is just me.
+   Labels are public, so they say Mom and Dad rather than names. Everyone but me starts from Phoenix, and my county log stays mine. */
+const PEOPLE = [["me", "Me"], ["sister", "Sister"], ["mom", "Mom"], ["dad", "Dad"]];
+
 const TRIPS = [
   {
-    id: "east-coast-2017", name: "East Coast & New England", year: 2017, kind: "family", status: "visited", approx: true,
+    id: "east-coast-2017", who: ["me", "sister", "mom", "dad"], name: "East Coast & New England", year: 2017, kind: "family", status: "visited", approx: true,
     note: "Philadelphia for the Fourth of July, a week in New York, the Freedom Trail in Boston, then a road trip up the coast to Maine and the White Mountains. Ballgames at Citizens Bank Park, Yankee Stadium and Fenway.",
     stops: [
       { n: "Philadelphia", lat: 39.9526, lon: -75.1652, c: US, s: "Pennsylvania", d0: "2017-07-02", d1: "2017-07-05", lvl: "stayed", note: "Independence Hall, Reading Terminal Market, the July 4 parade" },
@@ -54,14 +58,14 @@ const TRIPS = [
     ]
   },
   {
-    id: "rocky-point-2017", from: "Phoenix", name: "Rocky Point", year: 2017, kind: "family", status: "visited",
+    id: "rocky-point-2017", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2017, kind: "family", status: "visited",
     note: "Fall break on the beach in Puerto Peñasco.",
     stops: [
       { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2017-10-08", d1: "2017-10-12", lvl: "stayed" }
     ]
   },
   {
-    id: "family-europe-2018", from: "Phoenix", name: "Europe with Family", year: 2018, kind: "family", status: "visited",
+    id: "family-europe-2018", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Europe with Family", year: 2018, kind: "family", status: "visited",
     note: "A day in New York, then Paris, a day queueing at Wimbledon, the Swiss Alps, the Croatian coast, Rome and Barcelona.",
     stops: [
       { n: "New York City", lat: 40.7128, lon: -74.006, c: US, s: "New York", d0: "2018-06-30", d1: "2018-06-30", lvl: "visited", note: "Day layover on the way out" },
@@ -70,9 +74,10 @@ const TRIPS = [
       { n: "Interlaken", lat: 46.6863, lon: 7.8632, c: "Switzerland", d0: "2018-07-07", d1: "2018-07-09", lvl: "stayed" },
       { n: "Lucerne", lat: 47.0502, lon: 8.3093, c: "Switzerland", d0: "2018-07-10", d1: "2018-07-10", lvl: "passed" },
       { n: "Zurich", lat: 47.3769, lon: 8.5417, c: "Switzerland", d0: "2018-07-10", d1: "2018-07-10", lvl: "stayed" },
-      { n: "Split", lat: 43.5081, lon: 16.4402, c: "Croatia", d0: "2018-07-11", d1: "2018-07-14", lvl: "stayed" },
+      { n: "Split", lat: 43.5081, lon: 16.4402, c: "Croatia", d0: "2018-07-11", d1: "2018-07-13", lvl: "stayed" },
       { n: "Klis", lat: 43.56, lon: 16.523, c: "Croatia", d0: "2018-07-14", d1: "2018-07-14", lvl: "visited" },
       { n: "Trogir", lat: 43.517, lon: 16.2515, c: "Croatia", d0: "2018-07-14", d1: "2018-07-14", lvl: "visited" },
+      { n: "Split", lat: 43.5081, lon: 16.4402, c: "Croatia", d0: "2018-07-14", d1: "2018-07-14", lvl: "stayed" },
       { n: "Rome", lat: 41.9028, lon: 12.4964, c: "Italy", d0: "2018-07-15", d1: "2018-07-17", lvl: "stayed" },
       { n: "Barcelona", lat: 41.3851, lon: 2.1734, c: "Spain", d0: "2018-07-18", d1: "2018-07-23", lvl: "stayed" }
     ]
@@ -93,7 +98,7 @@ const TRIPS = [
     stops: [{ n: "Indianapolis", lat: 39.7684, lon: -86.1581, c: US, s: "Indiana", d0: "2021-03-18", d1: "2021-03-22", lvl: "stayed" }]
   },
   {
-    id: "cabo-2021", from: "Phoenix", name: "Cabo San Lucas", year: 2021, kind: "family", status: "visited",
+    id: "cabo-2021", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Cabo San Lucas", year: 2021, kind: "family", status: "visited",
     note: "A week at the tip of Baja California.",
     stops: [
       { n: "Cabo San Lucas", lat: 22.8905, lon: -109.9167, c: "Mexico", d0: "2021-05-30", d1: "2021-06-04", lvl: "stayed" }
@@ -110,7 +115,7 @@ const TRIPS = [
     stops: [{ n: "Louisville", lat: 38.2527, lon: -85.7585, c: US, s: "Kentucky", d0: "2022-05-06", d1: "2022-05-07", lvl: "stayed" }]
   },
   {
-    id: "oregon-2022", from: "Phoenix", name: "Oregon", year: 2022, kind: "family", status: "visited",
+    id: "oregon-2022", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Oregon", year: 2022, kind: "family", status: "visited",
     note: "Eugene, the Cascades waterfalls, Silver Falls, then up the coast to Cannon Beach and Astoria and back through Portland.",
     stops: [
       { n: "Eugene", lat: 44.0521, lon: -123.0868, c: US, s: "Oregon", d0: "2022-07-03", d1: "2022-07-03", lvl: "stayed" },
@@ -123,7 +128,7 @@ const TRIPS = [
     ]
   },
   {
-    id: "rocky-point-2022", from: "Phoenix", name: "Rocky Point", year: 2022, kind: "family", status: "visited",
+    id: "rocky-point-2022", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2022, kind: "family", status: "visited",
     note: "Back to Puerto Peñasco. Dates not recorded.",
     stops: [
       { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: null, d1: null, lvl: "stayed" }
@@ -167,10 +172,37 @@ const TRIPS = [
     ]
   },
   {
-    id: "las-vegas-2023", from: "Phoenix", name: "Las Vegas", year: 2023, kind: "family", status: "visited",
+    id: "visit-london-2023", who: ["sister", "mom", "dad"], from: "Phoenix", name: "London, Greece & Lisbon", year: 2023, kind: "family", status: "visited",
+    note: "Spring break visit during the London semester, then Athens, Santorini and Lisbon.",
+    stops: [
+      { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-03-11", d1: "2023-03-11", lvl: "stayed" },
+      { n: "Athens", lat: 37.9838, lon: 23.7275, c: "Greece", d0: "2023-03-12", d1: "2023-03-14", lvl: "stayed" },
+      { n: "Santorini", lat: 36.4167, lon: 25.4324, c: "Greece", d0: "2023-03-15", d1: "2023-03-17", lvl: "stayed" },
+      { n: "Athens", lat: 37.9838, lon: 23.7275, c: "Greece", d0: "2023-03-18", d1: "2023-03-18", lvl: "stayed" },
+      { n: "Lisbon", lat: 38.7223, lon: -9.1393, c: "Portugal", d0: "2023-03-19", d1: "2023-03-19", lvl: "stayed" },
+      { n: "Sintra", lat: 38.7979, lon: -9.3902, c: "Portugal", d0: "2023-03-20", d1: "2023-03-20", lvl: "visited" },
+      { n: "Lisbon", lat: 38.7223, lon: -9.1393, c: "Portugal", d0: "2023-03-20", d1: "2023-03-21", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "las-vegas-2023", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Las Vegas", year: 2023, kind: "family", status: "visited",
     note: "Three days on the Strip.",
     stops: [
       { n: "Las Vegas", lat: 36.1699, lon: -115.1398, c: US, s: "Nevada", d0: "2023-06-14", d1: "2023-06-16", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "barcelona-italy-2024", who: ["sister", "mom", "dad"], from: "Phoenix", name: "Barcelona & Italy", year: 2024, kind: "family", status: "visited",
+    note: "Barcelona, Milan, Lake Como and Florence, with a day in Sitges.",
+    stops: [
+      { n: "Barcelona", lat: 41.3851, lon: 2.1734, c: "Spain", d0: "2024-03-13", d1: "2024-03-13", lvl: "stayed" },
+      { n: "Milan", lat: 45.4642, lon: 9.19, c: "Italy", d0: "2024-03-14", d1: "2024-03-14", lvl: "stayed" },
+      { n: "Lake Como", lat: 45.987, lon: 9.2572, c: "Italy", d0: "2024-03-15", d1: "2024-03-15", lvl: "visited" },
+      { n: "Milan", lat: 45.4642, lon: 9.19, c: "Italy", d0: "2024-03-15", d1: "2024-03-15", lvl: "stayed" },
+      { n: "Florence", lat: 43.7696, lon: 11.2558, c: "Italy", d0: "2024-03-16", d1: "2024-03-17", lvl: "stayed" },
+      { n: "Barcelona", lat: 41.3851, lon: 2.1734, c: "Spain", d0: "2024-03-18", d1: "2024-03-18", lvl: "stayed" },
+      { n: "Sitges", lat: 41.237, lon: 1.8059, c: "Spain", d0: "2024-03-19", d1: "2024-03-19", lvl: "visited" },
+      { n: "Barcelona", lat: 41.3851, lon: 2.1734, c: "Spain", d0: "2024-03-19", d1: "2024-03-20", lvl: "stayed" }
     ]
   },
   {
@@ -224,7 +256,7 @@ const TRIPS = [
     ]
   },
   {
-    id: "southeast-asia-2025", from: "Phoenix", name: "Bali, Vietnam & Singapore", year: 2025, kind: "family", status: "visited", approx: true,
+    id: "southeast-asia-2025", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Bali, Vietnam & Singapore", year: 2025, kind: "family", status: "visited", approx: true,
     note: "Ubud and the Gili Islands, then Hanoi, Ha Long Bay and Ho Chi Minh City.",
     stops: [
       { n: "Ubud", lat: -8.5069, lon: 115.2625, c: "Indonesia", d0: "2025-06-15", d1: "2025-06-16", lvl: "stayed", note: "Bali" },
@@ -245,17 +277,17 @@ const TRIPS = [
     stops: [{ n: "Pittsburgh", lat: 40.4406, lon: -79.9959, c: US, s: "Pennsylvania", d0: "2025-08-08", d1: "2025-08-10", lvl: "stayed" }]
   },
   {
-    id: "mexico-city-2025", from: "Phoenix", name: "Mexico City", year: 2025, kind: "family", status: "visited",
+    id: "mexico-city-2025", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Mexico City", year: 2025, kind: "family", status: "visited",
     note: "The Basilica of Guadalupe, Chapultepec Castle, Xochimilco, the Vasconcelos Library and lucha libre.",
     stops: [{ n: "Mexico City", lat: 19.4326, lon: -99.1332, c: "Mexico", d0: "2025-11-21", d1: "2025-11-26", lvl: "stayed" }]
   },
   {
-    id: "dana-point-2026", from: "Phoenix", name: "Dana Point", year: 2026, kind: "trip", status: "visited",
+    id: "dana-point-2026", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Dana Point", year: 2026, kind: "trip", status: "visited",
     note: "Whale watching, the Bluff Top Trail, 1000 Steps Beach and the Pirate Tower in Laguna.",
     stops: [{ n: "Dana Point", lat: 33.4672, lon: -117.6981, c: US, s: "California", d0: "2026-04-23", d1: "2026-04-25", lvl: "stayed" }]
   },
   {
-    id: "yellowstone-2026", from: "Phoenix", name: "Yellowstone & Bozeman", year: 2026, kind: "family", status: "visited",
+    id: "yellowstone-2026", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Yellowstone & Bozeman", year: 2026, kind: "family", status: "visited",
     note: "Old Faithful and the geyser basins one day, Mammoth Hot Springs and the north side another, then the mountains around Bozeman.",
     stops: [
       { n: "Bozeman", lat: 45.677, lon: -111.0429, c: US, s: "Montana", d0: "2026-06-15", d1: "2026-06-15", lvl: "stayed" },

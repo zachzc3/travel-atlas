@@ -211,6 +211,10 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 @media (max-width:640px){.maptools>.seg{max-width:100%;overflow-x:auto}.maptools>.seg button{flex:none;white-space:nowrap}.legend{display:none}#map{height:58vh}}
 /* editing tools: shown only in my browser (?edit) */
 body:not(.owner) .own{display:none!important}
+body.other .meonly{display:none!important}
+.whobar{display:flex;align-items:center;gap:10px;margin-top:18px}.whobar+.stats{margin-top:12px!important}
+.whos{display:flex;flex-wrap:wrap;gap:5px}.whos span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--mute)}.whos .on{color:var(--ink);border-color:var(--mute);font-weight:600}
+.whof{border:0;padding:0;margin:10px 0;font-size:14px}.whof legend{font-size:12px;color:var(--mute);padding:0}.whof div{display:flex;flex-wrap:wrap;gap:4px 16px}.whof label{display:inline-flex;align-items:center;gap:6px;min-height:36px;cursor:pointer}.whof input{accent-color:var(--accent)}
 #layers{display:contents}
 #layersBtn,#moreStats{display:none}
 @media (max-width:640px){
@@ -247,6 +251,7 @@ body:not(.owner) .own{display:none!important}
     </div>
     <a class="hub" href="https://zachzc3.github.io/">← All projects</a>
   </div>
+  <div class="whobar"><span class="note">Whose travels</span><div class="seg" id="whoSeg" role="group" aria-label="Whose travels"></div></div>
   <div class="stats" id="stats"></div>
   <button class="btn" id="moreStats" aria-expanded="false" aria-controls="stats">More stats</button>
 </header>
@@ -276,7 +281,7 @@ body:not(.owner) .own{display:none!important}
       </div>
       <span class="tb-gap"></span>
       <button class="chip own addTrip">＋ Add trip</button>
-      <button class="chip own editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
+      <button class="chip own meonly editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
     </div>
 
     <div id="editbar" hidden>
@@ -353,11 +358,11 @@ body:not(.owner) .own{display:none!important}
 
   <section class="pane" id="p-counties" hidden>
     <h2>By continent</h2>
-    <p class="sub">Countries I've been to, the share of each continent's people who live in them (Natural Earth population estimates), and cities over 300,000 people within 20 miles of somewhere I've been.</p>
+    <p class="sub">Countries visited, the share of each continent's people who live in them (Natural Earth population estimates), and cities over 300,000 people within 20 miles of a stop.</p>
     <table id="contTable"></table>
     <h2 style="margin-top:36px">Counties &amp; states</h2>
     <p class="sub">A county counts once a stop or a drive goes through it. <span class="own">Turn on <b>Edit counties</b>, then zoom in on the map and click or drag across counties to paint them, or use <b>＋ Add trip</b> to log a drive.</span></p>
-    <div class="filters own">
+    <div class="filters own meonly">
       <button class="btn" id="editC" aria-pressed="false">Edit counties</button>
       <button class="btn" id="copyC">Copy for data.js</button>
       <button class="btn" id="resetC">Clear my edits</button>
@@ -368,7 +373,7 @@ body:not(.owner) .own{display:none!important}
       <div><table id="stateTable"></table></div>
     </div>
     <h2 style="margin-top:36px">Metro areas</h2>
-    <p class="sub">All 387 US metropolitan areas by 2024 population (Census). A metro counts once I've been to any of its counties; "Reached" is the share of its people who live in those counties. Click a row to zoom to it, or pick <b>US metro areas</b> in the map's Overlay menu.</p>
+    <p class="sub">All 387 US metropolitan areas by 2024 population (Census). A metro counts once a trip reaches any of its counties; "Reached" is the share of its people who live in those counties. Click a row to zoom to it, or pick <b>US metro areas</b> in the map's Overlay menu.</p>
     <div class="stats" id="metroSummary" style="margin-top:0"></div>
     <p class="note" id="metroNext" style="margin:12px 0"></p>
     <div class="filters" id="metroFilters"></div>
@@ -380,13 +385,13 @@ body:not(.owner) .own{display:none!important}
 
   <section class="pane" id="p-bucket" hidden>
     <h2>Bucket list</h2>
-    <p class="sub">What I've done and what's left. <span class="own">Checks are saved in this browser; to make them permanent, add them to <code>BUCKET_DONE</code> in <code>js/data.js</code>.</span> Use the map's Overlay menu to see any list on the map.</p>
+    <p class="sub">What's done and what's left. <span class="own">Checks are saved in this browser; to make them permanent, add them to <code>BUCKET_DONE</code> in <code>js/data.js</code>.</span> Use the map's Overlay menu to see any list on the map.</p>
     <div class="grid" id="bucketGrid"></div>
   </section>
 
   <section class="pane" id="p-passport" hidden>
     <h2>Passport</h2>
-    <p class="sub">Every country and state I've been to, by continent, with the share of people who live in them (Natural Earth and Census population estimates). Flags from flagcdn.com.</p>
+    <p class="sub">Every country and state visited, by continent, with the share of people who live in them (Natural Earth and Census population estimates). Flags from flagcdn.com.</p>
     <div id="passport"></div>
   </section>
   <section class="pane" id="p-ideas" hidden>
@@ -404,6 +409,7 @@ body:not(.owner) .own{display:none!important}
     <div id="tStops"></div>
     <p><button type="button" class="btn" id="tAdd">＋ Add a stop</button></p>
     <div class="trow"><label>Got home by<select id="tBack"><option value="drive">🚗 Car / bus</option><option value="train">🚆 Train</option><option value="fly">✈ Plane</option><option value="boat">⛴ Boat</option></select></label><label style="flex:1">Notes<input id="tNote" placeholder="What you did, who you saw (optional)"></label></div>
+    <fieldset class="whof"><legend>Who went</legend><div id="tWho"></div></fieldset>
     <p class="note" id="tMsg"></p>
     <div class="tacts"><button type="button" class="btn" id="tDel" hidden>Delete trip</button><button type="button" class="btn" id="tRestore" hidden>Restore original</button><span style="flex:1"></span><button type="button" class="btn" id="tCancel">Cancel</button><button type="button" class="btn pri" id="tSave">Save trip</button></div>
   </form>
@@ -413,7 +419,7 @@ body:not(.owner) .own{display:none!important}
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-<script src="js/data.js?v=7"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/data.js?v=8"></script>
+<script src="js/app.js?v=21"></script>
 </body>
 </html>

@@ -20,6 +20,10 @@ Everywhere I've been since 2017, as an interactive atlas: <https://zachzc3.githu
 - **＋ Add trip** (on the map and the Trips tab): list the places in the order you went, with dates, how long you stayed and how you got to each (car/bus, train, plane, boat). Driven legs follow the highways and count every county on the way. Saved trips show on the map, calendar, playback and Trips tab. Every trip card, built-in ones included, has ✎ Edit: an edited built-in trip is kept as my own version in its place (Restore original undoes it), and deleting one hides it; "Save to site…" exports them as `MY_TRIPS`.
 - **Trips**, **Places**, a **Bucket list** (national parks, stadiums, capitols, UNESCO, Michelin, top 101 food) and **Ideas** (road trips and trips that never happened).
 
+## Who went
+
+The **Whose travels** switch (or `?who=mom`) shows the map, calendar, replay and totals for one person. Each trip lists its travelers in `who`; a trip without one is just me. People and labels are in `PEOPLE` in `js/data.js`. The county log, drives and bucket-list checks are mine only, so other people's counties come just from trip stops.
+
 ## Editing
 
 The editing tools (Add trip, Edit, Start fresh, bucket-list checks) are hidden from visitors. Open the site once with `?edit` to show them in that browser, `?view` to hide them again. This only hides the buttons: edits are always local to the browser they're made in.
