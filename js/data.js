@@ -319,7 +319,7 @@ const TRIPS = [
     note: "Philadelphia for the Fourth of July, a week in New York, the Freedom Trail in Boston, then a road trip up the coast to Maine and the White Mountains. Ballgames at Citizens Bank Park, Yankee Stadium and Fenway.",
     stops: [
       { n: "Philadelphia", lat: 39.9526, lon: -75.1652, c: US, s: "Pennsylvania", d0: "2017-07-02", d1: "2017-07-05", lvl: "stayed", note: "Independence Hall, Reading Terminal Market, the July 4 parade" },
-      { n: "New York City", lat: 40.7128, lon: -74.006, c: US, s: "New York", d0: "2017-07-06", d1: "2017-07-12", lvl: "stayed", note: "Took the train up from 30th Street. 9/11 Memorial, Ellis Island, the High Line", cs: ["34021","34023","34039","34013","34017"] },
+      { n: "New York City", lat: 40.7128, lon: -74.006, c: US, s: "New York", d0: "2017-07-06", d1: "2017-07-12", lvl: "stayed", by: "train", note: "Took the train up from 30th Street. 9/11 Memorial, Ellis Island, the High Line", cs: ["34021","34023","34039","34013","34017"] },
       { n: "Boston", lat: 42.3601, lon: -71.0589, c: US, s: "Massachusetts", d0: "2017-07-13", d1: "2017-07-16", lvl: "stayed", note: "Freedom Trail, JFK Library, Fenway Park" },
       { n: "Salem", lat: 42.5195, lon: -70.8967, c: US, s: "Massachusetts", d0: "2017-07-17", d1: "2017-07-17", lvl: "visited", note: "Chestnut Street and the Witch Trials Memorial" },
       { n: "Portsmouth", lat: 43.0718, lon: -70.7626, c: US, s: "New Hampshire", d0: "2017-07-17", d1: "2017-07-17", lvl: "visited", note: "Lunch, Market Square" },
@@ -327,8 +327,8 @@ const TRIPS = [
       { n: "White Mountains", lat: 44.0537, lon: -71.1284, c: US, s: "New Hampshire", d0: "2017-07-18", d1: "2017-07-18", lvl: "stayed", note: "North Conway" },
       { n: "Franconia Notch", lat: 44.142, lon: -71.6815, c: US, s: "New Hampshire", d0: "2017-07-19", d1: "2017-07-19", lvl: "visited" },
       { n: "New Haven", lat: 41.3083, lon: -72.9279, c: US, s: "Connecticut", d0: "2017-07-20", d1: "2017-07-20", lvl: "visited", cs: ["50027"] },
-      { n: "Providence", lat: 41.824, lon: -71.4128, c: US, s: "Rhode Island", d0: "2017-07-20", d1: "2017-07-20", lvl: "stayed" },
-      { n: "Plymouth", lat: 41.9584, lon: -70.6673, c: US, s: "Massachusetts", d0: "2017-07-21", d1: "2017-07-22", lvl: "stayed" },
+      { n: "Providence", lat: 41.824, lon: -71.4128, c: US, s: "Rhode Island", d0: "2017-07-20", d1: "2017-07-20", lvl: "visited" },
+      { n: "Plymouth", lat: 41.9584, lon: -70.6673, c: US, s: "Massachusetts", d0: "2017-07-20", d1: "2017-07-22", lvl: "stayed" },
       { n: "Boston", lat: 42.3601, lon: -71.0589, c: US, s: "Massachusetts", d0: "2017-07-23", d1: "2017-07-23", lvl: "passed", note: "Flew home from Logan" }
     ]
   },
@@ -935,7 +935,7 @@ const TRIPS = [
     id: "southeast-asia-2025", who: ["sister", "mom", "dad"], from: "Phoenix", name: "Sydney, Bali, Vietnam & Singapore", year: 2025, kind: "family", status: "visited", approx: true,
     note: "Started in Sydney, then Ubud and the Gili Islands, Hanoi, Ha Long Bay and Ho Chi Minh City.",
     stops: [
-      { n: "Sydney", lat: -33.8688, lon: 151.2093, c: "Australia", s: "New South Wales", d0: "2025-06-12", d1: "2025-06-14", lvl: "stayed" },
+      { n: "Sydney", lat: -33.8688, lon: 151.2093, c: "Australia", s: "New South Wales", d0: "2025-06-10", d1: "2025-06-14", lvl: "stayed" },
       { n: "Ubud", lat: -8.5069, lon: 115.2625, c: "Indonesia", d0: "2025-06-15", d1: "2025-06-16", lvl: "stayed", note: "Bali" },
       { n: "Gili Trawangan", lat: -8.3505, lon: 116.0419, c: "Indonesia", d0: "2025-06-17", d1: "2025-06-19", lvl: "stayed" },
       { n: "Kuta", lat: -8.7233, lon: 115.1723, c: "Indonesia", d0: "2025-06-20", d1: "2025-06-21", lvl: "stayed", note: "Bali" },
