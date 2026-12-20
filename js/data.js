@@ -34,7 +34,7 @@ const BASES = [
 
 const CONTINENT = {
   "United States of America": "North America", "Canada": "North America", "Mexico": "North America",
-  "Dominican Rep.": "North America", "Haiti": "North America", "Jamaica": "North America", "Cayman Is.": "North America",
+  "Dominican Rep.": "North America", "Haiti": "North America", "Jamaica": "North America", "Cayman Is.": "North America", "Bahamas": "North America",
   "United Kingdom": "Europe", "France": "Europe", "Austria": "Europe", "Germany": "Europe", "Italy": "Europe",
   "Denmark": "Europe", "Sweden": "Europe", "Switzerland": "Europe", "Netherlands": "Europe", "Spain": "Europe",
   "Ireland": "Europe", "Norway": "Europe", "Russia": "Europe", "Poland": "Europe", "Czechia": "Europe",
@@ -244,6 +244,15 @@ const TRIPS = [
     ]
   },
   {
+    id: "miami-bahamas-2014", who: ["mom", "dad"], name: "Miami, Nassau & Key West", year: 2014, kind: "trip", status: "visited",
+    note: "Miami Beach, a stop in Nassau, then Key West.",
+    stops: [
+      { n: "Miami Beach", lat: 25.7907, lon: -80.13, c: US, s: "Florida", d0: "2014-05-26", d1: "2014-05-26", lvl: "stayed" },
+      { n: "Nassau", lat: 25.0443, lon: -77.3504, c: "Bahamas", d0: "2014-05-27", d1: "2014-05-28", lvl: "stayed" },
+      { n: "Key West", lat: 24.5551, lon: -81.78, c: US, s: "Florida", d0: "2014-05-29", d1: "2014-05-30", lvl: "stayed" }
+    ]
+  },
+  {
     id: "road-trip-2015", backBy: "drive", backP: [[-109.05,37.0],[-109.1,36.92],[-109.22,36.93],[-109.38,36.96],[-109.59,36.93],[-109.72,36.95],[-109.81,36.89],[-109.89,36.81],[-110.02,36.77],[-110.12,36.73],[-110.25,36.71],[-110.37,36.69],[-110.47,36.62],[-110.67,36.47],[-110.83,36.41],[-110.91,36.35],[-111.02,36.28],[-111.07,36.19],[-111.23,36.11],[-111.36,36.1],[-111.4,35.9],[-111.45,35.78],[-111.5,35.69],[-111.54,35.53],[-111.56,35.44],[-111.53,35.33],[-111.58,35.22],[-111.68,35.14],[-111.69,35.04],[-111.66,34.94],[-111.6,34.85],[-111.67,34.76],[-111.75,34.69],[-111.91,34.56],[-112.02,34.48],[-112.11,34.37],[-112.11,34.27],[-112.15,34.13],[-112.15,34.02],[-112.14,33.93],[-112.14,33.82],[-112.11,33.67],[-112.1,33.57],[-112.1,33.46]], who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Summer Road Trip", year: 2015, kind: "family", status: "visited", approx: true,
     note: "Five weeks around the country by car: Route 66 to St. Louis and Chicago, South Bend and Ohio, down through Nashville to the Gulf Coast, across Texas, and home through the San Juan Mountains.",
     stops: [
@@ -293,6 +302,13 @@ const TRIPS = [
       { n: "Ko Phi Phi", lat: 7.7407, lon: 98.7784, c: "Thailand", d0: "2016-06-13", d1: "2016-06-16", lvl: "stayed" },
       { n: "Krabi", lat: 8.0323, lon: 98.8225, c: "Thailand", d0: "2016-06-17", d1: "2016-06-18", lvl: "stayed", note: "Ao Nang" },
       { n: "Bangkok", lat: 13.7563, lon: 100.5018, c: "Thailand", d0: "2016-06-19", d1: "2016-06-22", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "tucson-2016", who: ["me", "sister", "mom", "dad"], name: "Tucson", year: 2016, kind: "family", status: "visited",
+    note: "A few summer days in Tucson.",
+    stops: [
+      { n: "Tucson", lat: 32.2226, lon: -110.9747, c: US, s: "Arizona", d0: "2016-07-18", d1: "2016-07-20", lvl: "stayed" }
     ]
   },
   {
@@ -363,6 +379,14 @@ const TRIPS = [
     ]
   },
   {
+    id: "arcadia-2019", who: ["mom", "dad"], name: "Arcadia & San Bernardino", year: 2019, kind: "trip", status: "visited",
+    note: "A weekend in Southern California, around Santa Anita in Arcadia.",
+    stops: [
+      { n: "Arcadia", lat: 34.1397, lon: -118.0353, c: US, s: "California", d0: "2019-11-01", d1: "2019-11-02", lvl: "stayed" },
+      { n: "San Bernardino", lat: 34.1083, lon: -117.2898, c: US, s: "California", d0: "2019-11-02", d1: "2019-11-02", lvl: "visited" }
+    ]
+  },
+  {
     id: "move-in-2020", who: ["me"], name: "Move-in at Notre Dame", year: 2020, kind: "family", status: "visited",
     note: "Flew to Detroit and drove through Toledo to South Bend.",
     stops: [
@@ -411,9 +435,25 @@ const TRIPS = [
     ]
   },
   {
+    id: "toledo-2021", who: ["mom", "dad"], name: "Toledo & Notre Dame vs Toledo", year: 2021, kind: "football", status: "visited",
+    note: "Family in Toledo, then the game at Notre Dame Stadium.",
+    stops: [
+      { n: "Toledo", lat: 41.6528, lon: -83.5379, c: US, s: "Ohio", d0: "2021-09-09", d1: "2021-09-09", lvl: "stayed" },
+      { n: "South Bend", lat: 41.6764, lon: -86.252, c: US, s: "Indiana", d0: "2021-09-10", d1: "2021-09-11", lvl: "stayed" }
+    ]
+  },
+  {
     id: "wisconsin-2021", name: "Notre Dame vs Wisconsin", year: 2021, kind: "football", status: "visited",
     note: "Shamrock Series game at Soldier Field.",
     stops: [{ n: "Chicago", lat: 41.8781, lon: -87.6298, c: US, s: "Illinois", d0: "2021-09-25", d1: "2021-09-25", lvl: "visited" }]
+  },
+  {
+    id: "northern-california-2021", who: ["mom", "dad"], name: "Turlock & Sausalito", year: 2021, kind: "trip", status: "visited",
+    note: "Turlock in the Central Valley, then Sausalito and the bay.",
+    stops: [
+      { n: "Turlock", lat: 37.4947, lon: -120.8466, c: US, s: "California", d0: "2021-10-30", d1: "2021-10-30", lvl: "stayed" },
+      { n: "Sausalito", lat: 37.8591, lon: -122.4853, c: US, s: "California", d0: "2021-10-31", d1: "2021-10-31", lvl: "visited" }
+    ]
   },
   {
     id: "derby-2022", name: "Kentucky Derby", year: 2022, kind: "sports", status: "visited",
@@ -434,6 +474,14 @@ const TRIPS = [
     ]
   },
   {
+    id: "ohio-state-2022", who: ["me", "dad"], name: "Notre Dame at Ohio State", year: 2022, kind: "football", status: "visited",
+    note: "Drove from South Bend by way of Lake Wawasee for the opener at Ohio Stadium.",
+    stops: [
+      { n: "Syracuse", lat: 41.4278, lon: -85.7525, c: US, s: "Indiana", d0: "2022-09-02", d1: "2022-09-02", lvl: "stayed", note: "Lake Wawasee" },
+      { n: "Columbus", lat: 39.9612, lon: -82.9988, c: US, s: "Ohio", d0: "2022-09-03", d1: "2022-09-04", lvl: "stayed", note: "Ohio Stadium" }
+    ]
+  },
+  {
     id: "shamrock-vegas-2022", who: ["me", "mom", "dad"], name: "Notre Dame vs BYU in Las Vegas", year: 2022, kind: "football", status: "visited",
     note: "Shamrock Series game at Allegiant Stadium, with the Bellagio fountains and Fremont Street.",
     stops: [
@@ -441,10 +489,26 @@ const TRIPS = [
     ]
   },
   {
+    id: "las-vegas-2022", who: ["me", "mom", "dad"], name: "Las Vegas & Henderson", year: 2022, kind: "trip", status: "visited",
+    note: "The Strip and a few days in Henderson.",
+    stops: [
+      { n: "Las Vegas", lat: 36.1147, lon: -115.1728, c: US, s: "Nevada", d0: "2022-10-29", d1: "2022-10-29", lvl: "stayed" },
+      { n: "Henderson", lat: 36.0395, lon: -114.9817, c: US, s: "Nevada", d0: "2022-10-30", d1: "2022-10-31", lvl: "stayed" },
+      { n: "Las Vegas", lat: 36.1147, lon: -115.1728, c: US, s: "Nevada", d0: "2022-11-01", d1: "2022-11-01", lvl: "visited" }
+    ]
+  },
+  {
     id: "washington-fall-break-2022", who: ["me"], name: "Fall Break in Washington, DC", year: 2022, kind: "education", status: "visited", approx: true,
     note: "School trip over fall break.",
     stops: [
       { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2022-10-17", d1: "2022-10-17", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "usc-2022", who: ["me", "dad"], name: "Notre Dame at USC", year: 2022, kind: "football", status: "visited",
+    note: "Thanksgiving weekend game at the Coliseum.",
+    stops: [
+      { n: "Los Angeles", lat: 34.0141, lon: -118.2879, c: US, s: "California", d0: "2022-11-26", d1: "2022-11-26", lvl: "stayed", note: "Los Angeles Memorial Coliseum" }
     ]
   },
   {
@@ -818,6 +882,21 @@ const TRIPS = [
     ]
   },
   {
+    id: "cincinnati-visit-2024", who: ["sister", "mom", "dad"], name: "Visiting Cincinnati", year: 2024, kind: "family", status: "visited",
+    note: "A weekend in Cincinnati and across the river in Newport.",
+    stops: [
+      { n: "Cincinnati", lat: 39.1031, lon: -84.512, c: US, s: "Ohio", d0: "2024-10-17", d1: "2024-10-19", lvl: "stayed" },
+      { n: "Newport", lat: 39.0914, lon: -84.4958, c: US, s: "Kentucky", d0: "2024-10-18", d1: "2024-10-18", lvl: "visited" }
+    ]
+  },
+  {
+    id: "texans-lions-2024", who: ["dad"], name: "Lions at Texans", year: 2024, kind: "sports", status: "visited",
+    note: "Sunday Night Football at NRG Stadium.",
+    stops: [
+      { n: "Houston", lat: 29.7174, lon: -95.4018, c: US, s: "Texas", d0: "2024-11-10", d1: "2024-11-11", lvl: "stayed" }
+    ]
+  },
+  {
     id: "big-ten-2024", who: ["me"], name: "Big Ten Championship", year: 2024, kind: "football", status: "visited", backBy: "drive", backP: [[-86.03,39.73],[-85.73,39.52],[-85.59,39.43],[-85.48,39.37],[-85.37,39.32],[-85.24,39.31],[-84.98,39.29],[-84.86,39.28],[-84.71,39.21],[-84.6,39.19],[-84.53,39.1]],
     note: "Drove up and back for the game.",
     stops: [
@@ -858,6 +937,29 @@ const TRIPS = [
     id: "pittsburgh-2025", name: "Pittsburgh Weekend", year: 2025, kind: "sports", status: "visited",
     note: "Reds at PNC Park, the Warhol, the Cathedral of Learning and the Duquesne Incline.",
     stops: [{ n: "Pittsburgh", lat: 40.4406, lon: -79.9959, c: US, s: "Pennsylvania", d0: "2025-08-08", d1: "2025-08-10", lvl: "stayed" }]
+  },
+  {
+    id: "notre-dame-sept-2025", who: ["me", "dad"], name: "Notre Dame vs Texas A&M", year: 2025, kind: "football", status: "visited",
+    note: "Game weekend at Notre Dame Stadium.",
+    stops: [
+      { n: "South Bend", lat: 41.6764, lon: -86.252, c: US, s: "Indiana", d0: "2025-09-13", d1: "2025-09-13", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "arkansas-chiefs-2025", who: ["me", "dad"], name: "Notre Dame at Arkansas & Ravens at Chiefs", year: 2025, kind: "football", status: "visited",
+    note: "Notre Dame at Razorback Stadium on Saturday, then the Ravens at Arrowhead on Sunday.",
+    stops: [
+      { n: "Kansas City", lat: 39.0997, lon: -94.5786, c: US, s: "Missouri", d0: "2025-09-26", d1: "2025-09-26", lvl: "stayed" },
+      { n: "Fayetteville", lat: 36.0626, lon: -94.1574, c: US, s: "Arkansas", d0: "2025-09-27", d1: "2025-09-27", lvl: "stayed", note: "Razorback Stadium" },
+      { n: "Kansas City", lat: 39.0489, lon: -94.4839, c: US, s: "Missouri", d0: "2025-09-28", d1: "2025-09-28", lvl: "visited", note: "Arrowhead Stadium" }
+    ]
+  },
+  {
+    id: "coronado-2025", who: ["mom", "dad"], name: "Coronado & San Diego", year: 2025, kind: "trip", status: "visited",
+    note: "A few days on Coronado, with time in San Diego.",
+    stops: [
+      { n: "Coronado", lat: 32.6859, lon: -117.1831, c: US, s: "California", d0: "2025-09-30", d1: "2025-10-03", lvl: "stayed" }
+    ]
   },
   {
     id: "mexico-city-2025", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Mexico City", year: 2025, kind: "family", status: "visited",
@@ -970,6 +1072,21 @@ const TRIPS = [
   {
     id: "sugar-bowl-2025", name: "Sugar Bowl (didn't go)", year: 2025, kind: "football", status: "planned",
     stops: [{ n: "New Orleans", lat: 29.9511, lon: -90.0715, c: US, s: "Louisiana", d0: "2025-01-01", d1: "2025-01-02", lvl: "stayed" }]
+  },
+  {
+    id: "grand-canyon-2026", who: ["mom", "dad"], name: "Flagstaff & the Grand Canyon", year: 2026, kind: "trip", status: "visited",
+    note: "A few days in Flagstaff, then the South Rim.",
+    stops: [
+      { n: "Flagstaff", lat: 35.1983, lon: -111.6513, c: US, s: "Arizona", d0: "2026-09-27", d1: "2026-09-30", lvl: "stayed" },
+      { n: "Grand Canyon", lat: 36.0544, lon: -112.1401, c: US, s: "Arizona", d0: "2026-10-01", d1: "2026-10-01", lvl: "visited", note: "South Rim" }
+    ]
+  },
+  {
+    id: "dallas-2026", who: ["me", "dad"], name: "Dallas", year: 2026, kind: "trip", status: "visited",
+    note: "A weekend in Dallas, around Fair Park.",
+    stops: [
+      { n: "Dallas", lat: 32.7767, lon: -96.797, c: US, s: "Texas", d0: "2026-10-09", d1: "2026-10-11", lvl: "stayed" }
+    ]
   },
   {
     id: "byu-2026", name: "Notre Dame at BYU (planned)", year: 2026, kind: "football", status: "planned",
