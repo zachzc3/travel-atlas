@@ -151,9 +151,10 @@ const TRIPS = [
     id: "washington-dc-2011", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Washington, DC", year: 2011, kind: "family", status: "visited",
     note: "A week of monuments and museums, Arlington National Cemetery, and the National Mall on St. Patrick's Day.",
     stops: [
-      { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2011-03-11", d1: "2011-03-11", lvl: "stayed" },
+      { n: "Crystal City", lat: 38.8576, lon: -77.0511, c: US, s: "Virginia", d0: "2011-03-11", d1: "2011-03-11", lvl: "stayed", note: "Hotel across the river from DC" },
       { n: "Arlington", lat: 38.8783, lon: -77.0687, c: US, s: "Virginia", d0: "2011-03-12", d1: "2011-03-12", lvl: "visited", note: "Arlington National Cemetery" },
-      { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2011-03-12", d1: "2011-03-17", lvl: "stayed" }
+      { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2011-03-12", d1: "2011-03-12", lvl: "visited", note: "Monuments and museums, by day from Crystal City" },
+      { n: "Crystal City", lat: 38.8576, lon: -77.0511, c: US, s: "Virginia", d0: "2011-03-12", d1: "2011-03-17", lvl: "stayed" }
     ]
   },
   {
