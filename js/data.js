@@ -40,7 +40,7 @@ const CONTINENT = {
   "Ireland": "Europe", "Norway": "Europe", "Russia": "Europe", "Poland": "Europe", "Czechia": "Europe",
   "Croatia": "Europe", "Greece": "Europe", "Portugal": "Europe", "Belgium": "Europe", "Hungary": "Europe", "Turkey": "Asia",
   "Vietnam": "Asia", "Japan": "Asia", "South Korea": "Asia", "China": "Asia", "Thailand": "Asia", "Cambodia": "Asia",
-  "Singapore": "Asia", "Indonesia": "Asia", "Malaysia": "Asia", "Philippines": "Asia", "Taiwan": "Asia"
+  "Singapore": "Asia", "Indonesia": "Asia", "Australia": "Oceania", "Malaysia": "Asia", "Philippines": "Asia", "Taiwan": "Asia"
 };
 
 const US = "United States of America";
@@ -932,9 +932,10 @@ const TRIPS = [
     ]
   },
   {
-    id: "southeast-asia-2025", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Bali, Vietnam & Singapore", year: 2025, kind: "family", status: "visited", approx: true,
-    note: "Ubud and the Gili Islands, then Hanoi, Ha Long Bay and Ho Chi Minh City.",
+    id: "southeast-asia-2025", who: ["sister", "mom", "dad"], from: "Phoenix", name: "Sydney, Bali, Vietnam & Singapore", year: 2025, kind: "family", status: "visited", approx: true,
+    note: "Started in Sydney, then Ubud and the Gili Islands, Hanoi, Ha Long Bay and Ho Chi Minh City.",
     stops: [
+      { n: "Sydney", lat: -33.8688, lon: 151.2093, c: "Australia", s: "New South Wales", d0: "2025-06-12", d1: "2025-06-14", lvl: "stayed" },
       { n: "Ubud", lat: -8.5069, lon: 115.2625, c: "Indonesia", d0: "2025-06-15", d1: "2025-06-16", lvl: "stayed", note: "Bali" },
       { n: "Gili Trawangan", lat: -8.3505, lon: 116.0419, c: "Indonesia", d0: "2025-06-17", d1: "2025-06-19", lvl: "stayed" },
       { n: "Kuta", lat: -8.7233, lon: 115.1723, c: "Indonesia", d0: "2025-06-20", d1: "2025-06-21", lvl: "stayed", note: "Bali" },
@@ -1001,6 +1002,14 @@ const TRIPS = [
     note: "Fourth of July weekend.",
     stops: [
       { n: "San Diego", lat: 32.7157, lon: -117.1611, c: US, s: "California", d0: "2026-07-02", d1: "2026-07-04", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "toronto-july-2026", from: "Phoenix", name: "Work Trip to Toronto", year: 2026, kind: "trip", status: "visited",
+    note: "Red-eye through Detroit, then most of two weeks in the Toronto area.",
+    stops: [
+      { n: "Detroit", lat: 42.2162, lon: -83.3554, c: US, s: "Michigan", d0: "2026-07-12", d1: "2026-07-12", lvl: "passed", note: "Changed planes at DTW", by: "fly" },
+      { n: "Markham", lat: 43.8561, lon: -79.337, c: "Canada", s: "Ontario", d0: "2026-07-12", d1: "2026-07-23", lvl: "stayed", by: "fly", note: "Toronto area" }
     ]
   },
   {
