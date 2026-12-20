@@ -14,7 +14,7 @@ const HOME = { n: "Phoenix", lat: 33.4484, lon: -112.074, c: "United States of A
 
 /* Where trips start from. Later entries win where dates overlap. A trip can override with from: "<base name>". */
 const BASES = [
-  { n: "Phoenix", lat: 33.4484, lon: -112.074, c: "United States of America", s: "Arizona", d0: "2015-01-01", d1: "2020-08-07", note: "Home" },
+  { n: "Phoenix", lat: 33.4484, lon: -112.074, c: "United States of America", s: "Arizona", d0: "2002-01-01", d1: "2020-08-07", note: "Home" },
   { n: "South Bend", lat: 41.6764, lon: -86.252, c: "United States of America", s: "Indiana", d0: "2020-08-08", d1: "2024-05-19", note: "At Notre Dame" },
   { n: "Phoenix", lat: 33.4484, lon: -112.074, c: "United States of America", s: "Arizona", d0: "2021-05-15", d1: "2021-08-14", note: "Home", summer: true },
   { n: "Phoenix", lat: 33.4484, lon: -112.074, c: "United States of America", s: "Arizona", d0: "2022-05-14", d1: "2022-08-14", note: "Home", summer: true },
@@ -26,6 +26,7 @@ const BASES = [
 
 const CONTINENT = {
   "United States of America": "North America", "Canada": "North America", "Mexico": "North America",
+  "Dominican Rep.": "North America", "Haiti": "North America", "Jamaica": "North America", "Cayman Is.": "North America",
   "United Kingdom": "Europe", "France": "Europe", "Austria": "Europe", "Germany": "Europe", "Italy": "Europe",
   "Denmark": "Europe", "Sweden": "Europe", "Switzerland": "Europe", "Netherlands": "Europe", "Spain": "Europe",
   "Ireland": "Europe", "Norway": "Europe", "Russia": "Europe", "Poland": "Europe", "Czechia": "Europe",
@@ -41,6 +42,182 @@ const US = "United States of America";
 const PEOPLE = [["me", "Me"], ["sister", "Sister"], ["mom", "Mom"], ["dad", "Dad"]];
 
 const TRIPS = [
+  {
+    id: "caribbean-cruise-2005", who: ["mom", "dad"], from: "Phoenix", name: "Caribbean Cruise", year: 2005, kind: "trip", status: "visited",
+    note: "Round trip from Miami: Haiti, Jamaica, Grand Cayman and Cozumel.",
+    stops: [
+      { n: "Miami", lat: 25.7617, lon: -80.1918, c: US, s: "Florida", d0: "2005-05-28", d1: "2005-05-28", lvl: "passed", note: "Boarded the ship" },
+      { n: "Labadee", lat: 19.7866, lon: -72.2456, c: "Haiti", d0: "2005-05-30", d1: "2005-05-30", lvl: "visited" },
+      { n: "Ocho Rios", lat: 18.4074, lon: -77.1031, c: "Jamaica", d0: "2005-05-31", d1: "2005-05-31", lvl: "visited" },
+      { n: "George Town", lat: 19.2866, lon: -81.3744, c: "Cayman Is.", d0: "2005-06-01", d1: "2005-06-01", lvl: "visited", note: "Grand Cayman" },
+      { n: "Cozumel", lat: 20.5083, lon: -86.9458, c: "Mexico", d0: "2005-06-02", d1: "2005-06-02", lvl: "visited" },
+      { n: "Miami", lat: 25.7617, lon: -80.1918, c: US, s: "Florida", d0: "2005-06-04", d1: "2005-06-04", lvl: "passed", note: "End of the cruise" }
+    ]
+  },
+  {
+    id: "palm-springs-may-2006", who: ["mom", "dad"], from: "Phoenix", name: "Palm Springs", year: 2006, kind: "trip", status: "visited",
+    note: "A weekend in the desert.",
+    stops: [
+      { n: "Palm Springs", lat: 33.8303, lon: -116.5453, c: US, s: "California", d0: "2006-05-19", d1: "2006-05-20", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "ohio-2006", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Ohio", year: 2006, kind: "family", status: "visited", approx: true,
+    note: "Family in Ohio, with two days at Cedar Point.",
+    stops: [
+      { n: "Toledo", lat: 41.6528, lon: -83.5379, c: US, s: "Ohio", d0: "2006-06-18", d1: "2006-06-19", lvl: "stayed" },
+      { n: "Sandusky", lat: 41.4489, lon: -82.708, c: US, s: "Ohio", d0: "2006-06-20", d1: "2006-06-20", lvl: "visited", note: "Cedar Point" },
+      { n: "Toledo", lat: 41.6528, lon: -83.5379, c: US, s: "Ohio", d0: "2006-06-20", d1: "2006-06-22", lvl: "stayed" },
+      { n: "Sandusky", lat: 41.4489, lon: -82.708, c: US, s: "Ohio", d0: "2006-06-23", d1: "2006-06-23", lvl: "visited", note: "Cedar Point" },
+      { n: "Toledo", lat: 41.6528, lon: -83.5379, c: US, s: "Ohio", d0: "2006-06-23", d1: "2006-06-26", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "rocky-point-2006", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2006, kind: "family", status: "visited",
+    note: "Fall break on the beach in Puerto Peñasco.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2006-10-08", d1: "2006-10-10", lvl: "stayed", by: "drive" }
+    ]
+  },
+  {
+    id: "palm-springs-dec-2006", who: ["mom", "dad"], from: "Phoenix", name: "Palm Springs in December", year: 2006, kind: "trip", status: "visited",
+    note: "A winter weekend.",
+    stops: [
+      { n: "Palm Springs", lat: 33.8303, lon: -116.5453, c: US, s: "California", d0: "2006-12-01", d1: "2006-12-02", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "san-diego-2007", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "San Diego", year: 2007, kind: "family", status: "visited", backBy: "drive",
+    note: "Legoland, the beach, SeaWorld and the zoo.",
+    stops: [
+      { n: "San Diego", lat: 32.7157, lon: -117.1611, c: US, s: "California", d0: "2007-03-11", d1: "2007-03-11", lvl: "stayed", by: "drive" },
+      { n: "Carlsbad", lat: 33.1581, lon: -117.3506, c: US, s: "California", d0: "2007-03-12", d1: "2007-03-12", lvl: "visited", note: "Legoland" },
+      { n: "San Diego", lat: 32.7157, lon: -117.1611, c: US, s: "California", d0: "2007-03-12", d1: "2007-03-14", lvl: "stayed" },
+      { n: "San Diego", lat: 32.7157, lon: -117.1611, c: US, s: "California", d0: "2007-03-15", d1: "2007-03-15", lvl: "visited" }
+    ]
+  },
+  {
+    id: "disneyland-cruise-2007", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Disneyland & Baja Cruise", year: 2007, kind: "family", status: "visited", backBy: "drive",
+    note: "The Cabazon dinosaurs, two days at Disneyland, then a cruise from Long Beach to Catalina Island and Ensenada.",
+    stops: [
+      { n: "Cabazon", lat: 33.9175, lon: -116.7872, c: US, s: "California", d0: "2007-10-05", d1: "2007-10-05", lvl: "visited", by: "drive", note: "The roadside dinosaurs" },
+      { n: "Anaheim", lat: 33.8366, lon: -117.9143, c: US, s: "California", d0: "2007-10-05", d1: "2007-10-07", lvl: "stayed", by: "drive", note: "Disneyland" },
+      { n: "Long Beach", lat: 33.7701, lon: -118.1937, c: US, s: "California", d0: "2007-10-08", d1: "2007-10-08", lvl: "passed", by: "drive", note: "Boarded the ship" },
+      { n: "Avalon", lat: 33.3428, lon: -118.3282, c: US, s: "California", d0: "2007-10-09", d1: "2007-10-09", lvl: "visited", note: "Catalina Island" },
+      { n: "Ensenada", lat: 31.8667, lon: -116.5964, c: "Mexico", d0: "2007-10-10", d1: "2007-10-10", lvl: "visited" },
+      { n: "Long Beach", lat: 33.7701, lon: -118.1937, c: US, s: "California", d0: "2007-10-12", d1: "2007-10-12", lvl: "passed", note: "End of the cruise" }
+    ]
+  },
+  {
+    id: "rocky-point-2008", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2008, kind: "family", status: "visited",
+    note: "A week in Puerto Peñasco.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2008-10-04", d1: "2008-10-10", lvl: "stayed", by: "drive" }
+    ]
+  },
+  {
+    id: "disney-world-2009", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Disney World", year: 2009, kind: "family", status: "visited",
+    note: "A week of parks in Orlando, with Halloween at the Magic Kingdom.",
+    stops: [
+      { n: "Orlando", lat: 28.3852, lon: -81.5639, c: US, s: "Florida", d0: "2009-10-07", d1: "2009-10-14", lvl: "stayed", note: "Walt Disney World" }
+    ]
+  },
+  {
+    id: "washington-dc-2011", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Washington, DC", year: 2011, kind: "family", status: "visited",
+    note: "A week of monuments and museums, Arlington National Cemetery, and the National Mall on St. Patrick's Day.",
+    stops: [
+      { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2011-03-11", d1: "2011-03-11", lvl: "stayed" },
+      { n: "Arlington", lat: 38.8783, lon: -77.0687, c: US, s: "Virginia", d0: "2011-03-12", d1: "2011-03-12", lvl: "visited", note: "Arlington National Cemetery" },
+      { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2011-03-12", d1: "2011-03-17", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "vegas-beach-house-2011", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Las Vegas & a Beach House", year: 2011, kind: "family", status: "visited", approx: true, backBy: "drive",
+    note: "The Hoover Dam and the Strip, then a beach house in Southern California and a day in Los Angeles.",
+    stops: [
+      { n: "Hoover Dam", lat: 36.0161, lon: -114.7377, c: US, s: "Nevada", d0: "2011-07-04", d1: "2011-07-04", lvl: "visited", by: "drive" },
+      { n: "Las Vegas", lat: 36.1699, lon: -115.1398, c: US, s: "Nevada", d0: "2011-07-04", d1: "2011-07-07", lvl: "stayed", by: "drive" },
+      { n: "Los Angeles", lat: 34.0522, lon: -118.2437, c: US, s: "California", d0: "2011-07-08", d1: "2011-07-10", lvl: "stayed", by: "drive", note: "Beach house; the exact town isn't recorded" }
+    ]
+  },
+  {
+    id: "baja-cruise-2011", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Cabo & La Paz Cruise", year: 2011, kind: "family", status: "visited", approx: true, backBy: "drive",
+    note: "Around the tip of Baja from Long Beach.",
+    stops: [
+      { n: "Long Beach", lat: 33.7701, lon: -118.1937, c: US, s: "California", d0: "2011-10-09", d1: "2011-10-09", lvl: "passed", by: "drive", note: "Boarded the ship" },
+      { n: "Cabo San Lucas", lat: 22.8905, lon: -109.9167, c: "Mexico", d0: "2011-10-10", d1: "2011-10-10", lvl: "visited" },
+      { n: "Cabo San Lucas", lat: 22.8905, lon: -109.9167, c: "Mexico", d0: "2011-10-11", d1: "2011-10-11", lvl: "visited" },
+      { n: "La Paz", lat: 24.1426, lon: -110.3128, c: "Mexico", d0: "2011-10-12", d1: "2011-10-12", lvl: "visited", st: "likely" }
+    ]
+  },
+  {
+    id: "maui-2012", who: ["mom", "dad"], from: "Phoenix", name: "Maui", year: 2012, kind: "trip", status: "visited",
+    note: "A long weekend on the island.",
+    stops: [
+      { n: "Maui", lat: 20.8783, lon: -156.6825, c: US, s: "Hawaii", d0: "2012-06-14", d1: "2012-06-17", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "pacific-northwest-2012", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Seattle, Victoria & Vancouver", year: 2012, kind: "family", status: "visited", approx: true,
+    note: "The Kitsap Peninsula and Seattle, the ferry to Victoria and Butchart Gardens, then bikes and the aquarium in Vancouver's Stanley Park.",
+    stops: [
+      { n: "Bainbridge Island", lat: 47.6262, lon: -122.5212, c: US, s: "Washington", d0: "2012-06-21", d1: "2012-06-21", lvl: "stayed" },
+      { n: "Seattle", lat: 47.6062, lon: -122.3321, c: US, s: "Washington", d0: "2012-06-22", d1: "2012-06-22", lvl: "visited" },
+      { n: "Bainbridge Island", lat: 47.6262, lon: -122.5212, c: US, s: "Washington", d0: "2012-06-22", d1: "2012-06-22", lvl: "stayed" },
+      { n: "Seattle", lat: 47.6062, lon: -122.3321, c: US, s: "Washington", d0: "2012-06-23", d1: "2012-06-23", lvl: "visited", note: "Space Needle and the music museum" },
+      { n: "Bainbridge Island", lat: 47.6262, lon: -122.5212, c: US, s: "Washington", d0: "2012-06-23", d1: "2012-06-23", lvl: "stayed" },
+      { n: "Victoria", lat: 48.4284, lon: -123.3656, c: "Canada", d0: "2012-06-24", d1: "2012-06-25", lvl: "stayed" },
+      { n: "Butchart Gardens", lat: 48.5636, lon: -123.4707, c: "Canada", d0: "2012-06-26", d1: "2012-06-26", lvl: "visited" },
+      { n: "Vancouver", lat: 49.2827, lon: -123.1207, c: "Canada", d0: "2012-06-26", d1: "2012-06-28", lvl: "stayed" },
+      { n: "Seattle", lat: 47.6062, lon: -122.3321, c: US, s: "Washington", d0: "2012-06-29", d1: "2012-06-29", lvl: "visited" }
+    ]
+  },
+  {
+    id: "las-vegas-2012", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Las Vegas Marathon Weekend", year: 2012, kind: "family", status: "visited", backBy: "drive",
+    note: "Race weekend, Fremont Street and ice skating on the Strip.",
+    stops: [
+      { n: "Las Vegas", lat: 36.1699, lon: -115.1398, c: US, s: "Nevada", d0: "2012-11-30", d1: "2012-12-02", lvl: "stayed", by: "drive" }
+    ]
+  },
+  {
+    id: "dominican-republic-2013", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Dominican Republic", year: 2013, kind: "family", status: "visited",
+    note: "A beach week in Puerto Plata with friends: Ocean World, horseback riding and the cable car.",
+    stops: [
+      { n: "Puerto Plata", lat: 19.7934, lon: -70.6884, c: "Dominican Rep.", d0: "2013-03-08", d1: "2013-03-14", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "california-2013", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Los Angeles & San Francisco", year: 2013, kind: "family", status: "visited", approx: true, backBy: "drive",
+    note: "Universal Studios and Hollywood, up the coast to Stanford, then San Francisco, Alcatraz, the redwoods and Berkeley.",
+    stops: [
+      { n: "Los Angeles", lat: 34.1381, lon: -118.3534, c: US, s: "California", d0: "2013-07-14", d1: "2013-07-16", lvl: "stayed", by: "drive", note: "Universal Studios" },
+      { n: "Stanford", lat: 37.4275, lon: -122.1697, c: US, s: "California", d0: "2013-07-17", d1: "2013-07-17", lvl: "visited", by: "drive" },
+      { n: "San Francisco", lat: 37.7749, lon: -122.4194, c: US, s: "California", d0: "2013-07-17", d1: "2013-07-18", lvl: "stayed", by: "drive" },
+      { n: "Muir Woods", lat: 37.8912, lon: -122.5715, c: US, s: "California", d0: "2013-07-19", d1: "2013-07-19", lvl: "visited", by: "drive" },
+      { n: "San Francisco", lat: 37.7749, lon: -122.4194, c: US, s: "California", d0: "2013-07-19", d1: "2013-07-19", lvl: "stayed", by: "drive" },
+      { n: "Berkeley", lat: 37.8715, lon: -122.273, c: US, s: "California", d0: "2013-07-20", d1: "2013-07-20", lvl: "visited", by: "drive" }
+    ]
+  },
+  {
+    id: "notre-dame-asu-2013", who: ["dad"], from: "Phoenix", name: "Notre Dame vs Arizona State", year: 2013, kind: "football", status: "visited", approx: true,
+    note: "Shamrock Series game at AT&T Stadium, and a night at the races at Lone Star Park.",
+    stops: [
+      { n: "Fort Worth", lat: 32.7555, lon: -97.3308, c: US, s: "Texas", d0: "2013-10-04", d1: "2013-10-04", lvl: "stayed" },
+      { n: "Arlington", lat: 32.7357, lon: -97.1081, c: US, s: "Texas", d0: "2013-10-05", d1: "2013-10-05", lvl: "visited", note: "The game" },
+      { n: "Fort Worth", lat: 32.7555, lon: -97.3308, c: US, s: "Texas", d0: "2013-10-05", d1: "2013-10-05", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "japan-2014", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Japan", year: 2014, kind: "family", status: "visited", approx: true,
+    note: "Tokyo, Mount Fuji from Lake Kawaguchi, a bullet train to the mountains, and a night in the hot spring town of Kusatsu.",
+    stops: [
+      { n: "Tokyo", lat: 35.6762, lon: 139.6503, c: "Japan", d0: "2014-03-08", d1: "2014-03-10", lvl: "stayed" },
+      { n: "Lake Kawaguchi", lat: 35.5171, lon: 138.7518, c: "Japan", d0: "2014-03-11", d1: "2014-03-11", lvl: "visited", note: "Mount Fuji" },
+      { n: "Tokyo", lat: 35.6762, lon: 139.6503, c: "Japan", d0: "2014-03-11", d1: "2014-03-13", lvl: "stayed" },
+      { n: "Kusatsu", lat: 36.6207, lon: 138.596, c: "Japan", d0: "2014-03-14", d1: "2014-03-14", lvl: "stayed", note: "Hot springs and snow" },
+      { n: "Tokyo", lat: 35.6762, lon: 139.6503, c: "Japan", d0: "2014-03-16", d1: "2014-03-17", lvl: "stayed" }
+    ]
+  },
   {
     id: "road-trip-2015", backBy: "drive", backP: [[-107.73,37.88],[-107.67,37.77],[-107.78,37.66],[-107.82,37.56],[-107.81,37.46],[-107.85,37.36],[-107.89,37.27],[-108.0,37.27],[-108.16,37.32],[-108.33,37.34],[-108.44,37.35],[-108.58,37.35],[-108.68,37.21],[-108.73,37.1],[-108.87,37.05],[-109.01,37.01],[-109.1,36.92],[-109.22,36.93],[-109.38,36.96],[-109.59,36.93],[-109.72,36.95],[-109.81,36.89],[-109.89,36.81],[-110.02,36.77],[-110.12,36.73],[-110.25,36.71],[-110.37,36.69],[-110.47,36.62],[-110.67,36.47],[-110.83,36.41],[-110.91,36.35],[-111.02,36.28],[-111.07,36.19],[-111.23,36.11],[-111.36,36.1],[-111.4,35.9],[-111.45,35.78],[-111.5,35.69],[-111.54,35.53],[-111.56,35.44],[-111.53,35.33],[-111.58,35.22],[-111.68,35.14],[-111.69,35.04],[-111.66,34.94],[-111.6,34.85],[-111.67,34.76],[-111.75,34.69],[-111.91,34.56],[-112.02,34.48],[-112.11,34.37],[-112.11,34.27],[-112.15,34.13],[-112.15,34.02],[-112.14,33.93],[-112.14,33.82],[-112.11,33.67],[-112.1,33.57],[-112.1,33.46]], who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Summer Road Trip", year: 2015, kind: "family", status: "visited", approx: true,
     note: "Five weeks around the country by car: Route 66 to St. Louis and Chicago, South Bend and Ohio, down through Nashville to the Gulf Coast, across Texas, and home through the San Juan Mountains.",
@@ -70,6 +247,27 @@ const TRIPS = [
     ]
   },
   {
+    id: "notre-dame-texas-2015", who: ["me", "dad"], from: "Phoenix", name: "Notre Dame vs Texas", year: 2015, kind: "football", status: "visited",
+    note: "Season opener under the lights at Notre Dame Stadium.",
+    stops: [
+      { n: "Chicago", lat: 41.9802, lon: -87.909, c: US, s: "Illinois", d0: "2015-09-03", d1: "2015-09-03", lvl: "passed", note: "O'Hare" },
+      { n: "South Bend", lat: 41.6764, lon: -86.252, c: US, s: "Indiana", d0: "2015-09-03", d1: "2015-09-05", lvl: "stayed", by: "drive" }
+    ]
+  },
+  {
+    id: "southeast-asia-2016", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Thailand, Malaysia & Singapore", year: 2016, kind: "family", status: "visited",
+    note: "Three weeks: Bangkok and Chiang Mai, Kuala Lumpur, Singapore, then the Phi Phi islands and Krabi before going back through Bangkok.",
+    stops: [
+      { n: "Bangkok", lat: 13.7563, lon: 100.5018, c: "Thailand", d0: "2016-06-01", d1: "2016-06-03", lvl: "stayed" },
+      { n: "Chiang Mai", lat: 18.7883, lon: 98.9853, c: "Thailand", d0: "2016-06-04", d1: "2016-06-07", lvl: "stayed" },
+      { n: "Kuala Lumpur", lat: 3.139, lon: 101.6869, c: "Malaysia", d0: "2016-06-08", d1: "2016-06-09", lvl: "stayed" },
+      { n: "Singapore", lat: 1.3521, lon: 103.8198, c: "Singapore", d0: "2016-06-10", d1: "2016-06-12", lvl: "stayed" },
+      { n: "Ko Phi Phi", lat: 7.7407, lon: 98.7784, c: "Thailand", d0: "2016-06-13", d1: "2016-06-16", lvl: "stayed" },
+      { n: "Krabi", lat: 8.0323, lon: 98.8225, c: "Thailand", d0: "2016-06-17", d1: "2016-06-18", lvl: "stayed", note: "Ao Nang" },
+      { n: "Bangkok", lat: 13.7563, lon: 100.5018, c: "Thailand", d0: "2016-06-19", d1: "2016-06-22", lvl: "stayed" }
+    ]
+  },
+  {
     id: "east-coast-2017", who: ["me", "sister", "mom", "dad"], name: "East Coast & New England", year: 2017, kind: "family", status: "visited", approx: true,
     note: "Philadelphia for the Fourth of July, a week in New York, the Freedom Trail in Boston, then a road trip up the coast to Maine and the White Mountains. Ballgames at Citizens Bank Park, Yankee Stadium and Fenway.",
     stops: [
@@ -92,6 +290,13 @@ const TRIPS = [
     note: "Fall break on the beach in Puerto Peñasco.",
     stops: [
       { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2017-10-08", d1: "2017-10-12", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "rocky-point-2018", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2018, kind: "family", status: "visited", backBy: "drive",
+    note: "Spring break in Puerto Peñasco.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2018-03-14", d1: "2018-03-15", lvl: "stayed", by: "drive" }
     ]
   },
   {
@@ -130,7 +335,16 @@ const TRIPS = [
     ]
   },
   {
-    id: "move-in-2020", backBy: "drive", backP: [[-87.64,41.88],[-87.64,41.79],[-87.55,41.69],[-87.48,41.61],[-87.32,41.58],[-87.19,41.57],[-86.9,41.58],[-86.79,41.63],[-86.67,41.68],[-86.34,41.67]], who: ["me", "sister", "mom", "dad"], name: "Move-in at Notre Dame", year: 2020, kind: "family", status: "visited",
+    id: "move-in-2020", who: ["me"], name: "Move-in at Notre Dame", year: 2020, kind: "family", status: "visited",
+    note: "Flew to Detroit and drove through Toledo to South Bend.",
+    stops: [
+      { n: "Detroit", lat: 42.2162, lon: -83.3554, c: US, s: "Michigan", d0: "2020-07-31", d1: "2020-07-31", lvl: "passed", note: "Landed at DTW", by: "fly" },
+      { n: "Toledo", lat: 41.6528, lon: -83.5379, c: US, s: "Ohio", d0: "2020-07-31", d1: "2020-08-03", lvl: "stayed", by: "drive", p: [[-83.4,42.2],[-83.36,42.01],[-83.53,41.74],[-83.55,41.65]] },
+      { n: "South Bend", lat: 41.6764, lon: -86.252, c: US, s: "Indiana", d0: "2020-08-04", d1: "2020-08-07", lvl: "stayed", by: "drive", p: [[-83.55,41.65],[-83.64,41.59],[-83.82,41.61],[-84.03,41.6],[-84.35,41.59],[-84.59,41.62],[-84.72,41.63],[-84.86,41.66],[-84.95,41.72],[-85.21,41.76],[-85.44,41.75],[-85.59,41.75],[-85.72,41.74],[-85.99,41.73],[-86.12,41.73]] }
+    ]
+  },
+  {
+    id: "move-in-family-2020", who: ["sister", "mom", "dad"], name: "Move-in at Notre Dame", year: 2020, kind: "family", status: "visited",
     note: "Flew to Detroit and drove through Toledo to South Bend, then a night in Chicago.",
     stops: [
       { n: "Detroit", lat: 42.2162, lon: -83.3554, c: US, s: "Michigan", d0: "2020-07-31", d1: "2020-07-31", lvl: "passed", note: "Landed at DTW", by: "fly" },
@@ -162,6 +376,13 @@ const TRIPS = [
     ]
   },
   {
+    id: "rocky-point-2021", who: ["me"], from: "Phoenix", name: "Rocky Point", year: 2021, kind: "trip", status: "visited", approx: true, backBy: "drive",
+    note: "Fourth of July weekend in Puerto Peñasco.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2021-07-04", d1: "2021-07-04", lvl: "stayed", by: "drive" }
+    ]
+  },
+  {
     id: "wisconsin-2021", name: "Notre Dame vs Wisconsin", year: 2021, kind: "football", status: "visited",
     note: "Shamrock Series game at Soldier Field.",
     stops: [{ n: "Chicago", lat: 41.8781, lon: -87.6298, c: US, s: "Illinois", d0: "2021-09-25", d1: "2021-09-25", lvl: "visited" }]
@@ -185,10 +406,24 @@ const TRIPS = [
     ]
   },
   {
-    id: "rocky-point-2022", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2022, kind: "family", status: "visited",
-    note: "Back to Puerto Peñasco. Dates not recorded.",
+    id: "shamrock-vegas-2022", who: ["me", "mom", "dad"], name: "Notre Dame vs BYU in Las Vegas", year: 2022, kind: "football", status: "visited",
+    note: "Shamrock Series game at Allegiant Stadium, with the Bellagio fountains and Fremont Street.",
     stops: [
-      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: null, d1: null, lvl: "stayed" }
+      { n: "Las Vegas", lat: 36.1699, lon: -115.1398, c: US, s: "Nevada", d0: "2022-10-07", d1: "2022-10-08", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "washington-fall-break-2022", who: ["me"], name: "Fall Break in Washington, DC", year: 2022, kind: "education", status: "visited", approx: true,
+    note: "School trip over fall break.",
+    stops: [
+      { n: "Washington", lat: 38.9072, lon: -77.0369, c: US, s: "District of Columbia", d0: "2022-10-17", d1: "2022-10-17", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "rocky-point-2022", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "Rocky Point", year: 2022, kind: "family", status: "visited",
+    note: "Back to Puerto Peñasco.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2022-12-28", d1: "2022-12-30", lvl: "stayed" }
     ]
   },
   {
@@ -366,6 +601,13 @@ const TRIPS = [
       { n: "Bozeman", lat: 45.677, lon: -111.0429, c: US, s: "Montana", d0: "2026-06-16", d1: "2026-06-17", lvl: "stayed" },
       { n: "Mammoth Hot Springs", lat: 44.9766, lon: -110.7041, c: US, s: "Wyoming", d0: "2026-06-18", d1: "2026-06-18", lvl: "visited" },
       { n: "Bozeman", lat: 45.677, lon: -111.0429, c: US, s: "Montana", d0: "2026-06-18", d1: "2026-06-23", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "san-diego-2026", who: ["me", "sister", "mom", "dad"], from: "Phoenix", name: "San Diego", year: 2026, kind: "family", status: "visited",
+    note: "Fourth of July weekend.",
+    stops: [
+      { n: "San Diego", lat: 32.7157, lon: -117.1611, c: US, s: "California", d0: "2026-07-02", d1: "2026-07-04", lvl: "stayed" }
     ]
   },
   {

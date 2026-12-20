@@ -1,7 +1,7 @@
 /* Travel Atlas app. Data lives in js/data.js and data/bucket.json. */
 (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const DAY = 864e5, T0 = Date.UTC(2015, 0, 1);
+const DAY = 864e5, T0 = Date.UTC(2002, 0, 1);
 const dayN = iso => Math.round((Date.parse(iso + "T00:00:00Z") - T0) / DAY);
 const dateOf = n => new Date(T0 + Math.floor(n) * DAY);
 const fmt = (n, o = { month: "short", day: "numeric", year: "numeric" }) => dateOf(n).toLocaleDateString("en-US", { timeZone: "UTC", ...o });
@@ -25,7 +25,7 @@ const fresh = () => store.get("fresh", typeof FRESH !== "undefined" && FRESH);
 const whoName = id => (PEOPLE.find(p => p[0] === id) || [id, id])[1];
 let who = PEOPLE.some(p => p[0] === ask.get("who")) ? ask.get("who") : "me";
 const isMe = () => who === "me";
-const OTHER_BASES = [{ ...HOME, d0: "2015-01-01", d1: null, note: "Home" }];
+const OTHER_BASES = [{ ...HOME, d0: "2002-01-01", d1: null, note: "Home" }];
 const bases = () => isMe() ? BASES : OTHER_BASES;
 const mineOnly = (k, d) => isMe() ? store.get(k, d) : d; // counties, regions and drives logged by hand are mine
 const LOG_C = () => !isMe() || fresh() ? {} : COUNTY_LOG, LOG_R = () => !isMe() || fresh() || typeof REGION_LOG === "undefined" ? {} : REGION_LOG, LOG_D = () => !isMe() || fresh() || typeof DRIVE_LOG === "undefined" ? [] : DRIVE_LOG;
@@ -116,7 +116,7 @@ function buildTimeline() {
   HOLDS.sort((x, y) => x.a - y.a);
   KF = [];
   const push = (t, loc, trip) => { if (KF.length && t <= KF[KF.length - 1].t) t = KF[KF.length - 1].t + 0.001; KF.push({ t, lat: loc.lat, lon: loc.lon, trip }); };
-  T_START = dayN("2015-06-04");
+  T_START = tripHolds.length ? Math.floor(Math.min(...tripHolds.map(h => h.a))) - 3 : dayN("2015-06-04");
   push(T_START, baseAt(T_START), null);
   let lastBase = baseAt(T_START);
   const baseMoves = [];
@@ -781,7 +781,7 @@ function frame(force) {
 function updateNow() {
   checkLevel();
   if (!started) {
-    $("#nowDate").textContent = "Press play"; $("#nowWhere").textContent = "Watch every trip since 2015 unfold on the map";
+    $("#nowDate").textContent = "Press play"; $("#nowWhere").textContent = "Watch every trip since 2002 unfold on the map";
     counter(Infinity); return;
   }
   $("#nowDate").textContent = fmt(curT, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
@@ -803,7 +803,7 @@ let calCells = null, calGeo = null;
 let calBy = "trip";
 const CONT_COL = { "North America": "#c8553d", "South America": "#d99a2b", "Europe": "#3d6fa8", "Africa": "#8c6a3f", "Asia": "#4c8c4a", "Oceania": "#7a5ca6" };
 function buildCalendar() {
-  const years = d3.range(2015, dateOf(T_END).getUTCFullYear() + 1);
+  const years = d3.range(2002, dateOf(T_END).getUTCFullYear() + 1);
   const cs = 12, gap = 26, lw = 46, w = lw + 54 * cs, rowH = 7 * cs + gap;
   const dayInfo = new Map();
   for (const h of HOLDS) for (let d = Math.floor(h.a); d < Math.ceil(h.e); d++) {

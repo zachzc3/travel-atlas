@@ -1,10 +1,10 @@
 # Travel Atlas
 
-Everywhere I've been since 2015, as an interactive atlas: <https://zachzc3.github.io/travel-atlas/>
+Everywhere I've been since 2002, as an interactive atlas: <https://zachzc3.github.io/travel-atlas/>
 
 - **World map** with countries and US states shaded by how deep the visit went (lived, stayed, visited, passed through), city dots and trip routes.
 - **Press play** to replay every trip day by day: a dot flies from trip to trip, places light up as they're reached, and the camera follows. Scrub the timeline or replay a single trip.
-- **Calendar** of every day since 2015, colored by trip. Click a day to jump the map there.
+- **Calendar** of every day since 2002, colored by trip. Click a day to jump the map there.
 - **Regions**: the 4,596 states, provinces and prefectures worldwide, with district drill-downs for 14 countries, loaded from [Alt History Atlas](https://zachzc3.github.io/alt-history-atlas/).
 - **US counties**, county-collector style: counties come from stops automatically, and Edit mode lets you log drive-throughs by hand.
 - **One zoomable world map**: countries at first; the **States / Counties** switch picks how the US is drawn at any zoom. Zoom in for provinces worldwide (alt-history-atlas) and, for the 14 countries alt-history-atlas has them for, districts (loaded automatically for the country you're zoomed into). Jump buttons for World, USA, Europe and Asia.
