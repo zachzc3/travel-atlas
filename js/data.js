@@ -517,7 +517,7 @@ const TRIPS = [
     ]
   },
   {
-    id: "visit-london-2023", who: ["sister", "mom", "dad"], from: "Phoenix", name: "London, Greece & Lisbon", year: 2023, kind: "family", status: "visited",
+    id: "visit-london-2023", who: ["mom", "dad"], from: "Phoenix", name: "London, Greece & Lisbon", year: 2023, kind: "family", status: "visited",
     note: "Spring break visit during the London semester, then Athens, Santorini and Lisbon.",
     stops: [
       { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-03-11", d1: "2023-03-11", lvl: "stayed" },
