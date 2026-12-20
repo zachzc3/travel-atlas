@@ -13,6 +13,13 @@ const geoMi = (a, b) => d3.geoDistance([a.lon, a.lat], [b.lon, b.lat]) * MI;
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("ta." + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem("ta." + k, JSON.stringify(v)) };
 
+// editing tools are for me, not visitors: open the site once with ?edit to show them in this browser, ?view to hide them again
+const ask = new URLSearchParams(location.search);
+if (ask.has("edit")) store.set("owner", true); else if (ask.has("view")) store.set("owner", false);
+const hasEdits = () => ["counties", "regions", "drives", "trips"].some(k => Object.keys(store.get(k, {})).length) || store.get("fresh", false);
+const owner = store.get("owner", null) ?? hasEdits();
+document.body.classList.toggle("owner", owner);
+
 const fresh = () => store.get("fresh", typeof FRESH !== "undefined" && FRESH);
 const LOG_C = () => fresh() ? {} : COUNTY_LOG, LOG_R = () => fresh() || typeof REGION_LOG === "undefined" ? {} : REGION_LOG, LOG_D = () => fresh() || typeof DRIVE_LOG === "undefined" ? [] : DRIVE_LOG;
 const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false, states: true };
@@ -56,16 +63,19 @@ function baseAt(d) {
 const baseByName = n => BASES.find(b => b.n === n) || HOME;
 const tripHome = (t, d) => t.from ? baseByName(t.from) : baseAt(d - 1);
 const tripBack = (t, d) => t.from ? baseByName(t.from) : baseAt(d);
+const placeKey = s => [s.n, s.c || "", s.s || ""].join("|"); // Portland, Maine is not Portland, Oregon
 function buildPlaces() {
   const m = new Map();
-  const key = s => s.n + "|" + (s.c || "");
+  const key = placeKey;
   const add = (s, t, st, lvl, d0, d1) => {
     const k = key(s);
     let p = m.get(k);
     if (!p) m.set(k, p = { n: s.n, lat: s.lat, lon: s.lon, c: s.c, s: s.s, lvl: 0, st: "planned", visits: [] });
     if (st !== "planned") {
       if (st === "visited" || p.st !== "visited") p.st = st === "visited" ? "visited" : (p.st === "visited" ? "visited" : "likely");
-      p.lvl = Math.max(p.lvl, LV[lvl] || 2);
+      const l = LV[lvl] || 2;
+      if (st === "visited") p.sure = Math.max(p.sure || 0, l);
+      p.lvl = p.sure || Math.max(p.lvl, l); // an unconfirmed stay never raises a confirmed visit
     }
     p.visits.push({ trip: t, st, d0, d1, note: s.note, lvl });
   };
@@ -127,9 +137,9 @@ function buildTimeline() {
   KF.forEach((k, i) => { if (i) k.ip = d3.geoInterpolate([KF[i - 1].lon, KF[i - 1].lat], [k.lon, k.lat]); });
   // first arrival time per place
   const firstAt = new Map();
-  for (const h of HOLDS) { const k = h.s.n + "|" + (h.s.c || ""); if (!firstAt.has(k) || firstAt.get(k) > h.a) firstAt.set(k, h.a + 0.2); }
+  for (const h of HOLDS) { const k = placeKey(h.s); if (!firstAt.has(k) || firstAt.get(k) > h.a) firstAt.set(k, h.a + 0.2); }
   PLACES.forEach(p => {
-    const k = p.n + "|" + (p.c || "");
+    const k = placeKey(p);
     let f = firstAt.get(k) ?? Infinity;
     BASES.forEach(b => { if (b.n === p.n && (b.status !== "likely" || opt.likely)) f = Math.min(f, Math.max(T_START, dayN(b.d0))); });
     p.first = f;
@@ -264,7 +274,7 @@ const defs = d3.select("#defs");
 });
 
 const zoom = d3.zoom().scaleExtent([1, 80]).on("zoom", e => {
-  vp.attr("transform", e.transform); zk = e.transform.k; zt = e.transform; sizeMarks(); checkLevel();
+  vp.attr("transform", e.transform); zk = e.transform.k; zt = e.transform; sizeMarks(); checkLevel(); $("#map").classList.toggle("zoomed", zk > 1.01);
 }).on("end", () => { clearTimeout(adT); adT = setTimeout(autoDetail, 250); });
 let adT = null;
 // globe mode: drag to spin, wheel to zoom; everything is re-projected on each frame
@@ -319,7 +329,8 @@ function autoDetail() {
   if (a3 && adminIndex[a3] && (!detail || detail.a3 !== a3)) openDetail(a3, true);
 }
 let zk = 1, zt = d3.zoomIdentity;
-zoom.filter(e => e.type === "wheel" || (editing ? e.button === 2 || (e.shiftKey && !e.button) : !e.ctrlKey && !e.button));
+// on the whole-world view one finger scrolls the page; two fingers zoom, and once zoomed in one finger pans
+zoom.filter(e => e.type === "touchstart" && !editing ? e.touches.length > 1 || zk > 1.01 : e.type === "wheel" || (editing ? e.button === 2 || (e.shiftKey && !e.button) : !e.ctrlKey && !e.button));
 svg.on("contextmenu", e => { if (editing) e.preventDefault(); });
 svg.call(zoom).on("dblclick.zoom", null);
 $("#zin").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.8);
@@ -484,7 +495,7 @@ function paint() {
   };
   d3.selectAll("#gC .country").attr("class", d => d.properties.name === US && opt.states && mode === "world" ? "country" : cls("country", countryLv.get(d.properties.name), true));
   d3.selectAll("#gS .ust").attr("class", d => cls("country ust", stateLv.get(d.properties.name), true));
-  d3.selectAll(".prov").attr("class", d => { const o = provLevel.get(d.p.id); return o ? cls("county prov", o) : countryLv.has(d.p.c) ? "county prov inc" : "county prov"; });
+  d3.selectAll(".prov").attr("class", d => { const o = provLevel.get(d.p.id); return o ? cls("county prov", o) : countryLv.has(d.p.c) && (d.p.c !== "France" || inEuropeanFrance(d.cen || (d.cen = d3.geoCentroid(d)))) ? "county prov inc" : "county prov"; });
   if (opt.pop && mode === "detail") d3.selectAll(".uc").attr("class", d => countyLevel.has(d.id) ? "county uc vk" : "county uc").style("fill", d => POP[d.id] ? popColor(POP[d.id]) : null);
   else d3.selectAll(".uc").style("fill", null).attr("class", d => cls("county uc", countyLevel.get(d.id)));
   if (detail) d3.selectAll(".unit").attr("class", d => cls("county unit", detail.lvl.get(d.p.id)));
@@ -493,7 +504,7 @@ const xy = (lon, lat) => globe && d3.geoDistance([lon, lat], [-gRot[0], -gRot[1]
 function drawPlaces() {
   const data = PLACES.filter(p => shown(p) || (opt.ghost && p.st === "planned")).filter(p => xy(p.lon, p.lat));
   data.sort((a, b) => a.lvl - b.lvl);
-  d3.select("#places").selectAll("circle").data(data, d => d.n + d.c).join("circle")
+  d3.select("#places").selectAll("circle").data(data, placeKey).join("circle")
     .attr("class", d => "place" + (d.st === "likely" ? " lk" : "") + (d.st === "planned" ? " gh" : ""))
     .attr("cx", d => xy(d.lon, d.lat)[0]).attr("cy", d => xy(d.lon, d.lat)[1])
     .attr("fill", d => d.st === "planned" ? "none" : LVC[Math.max(d.lvl, 1)])
@@ -644,7 +655,7 @@ function openCounty(d) {
   const o = countyLevel.get(d.id);
   infob.innerHTML = `<h3>${esc(d.properties.name)} County</h3><div class="note">${esc(stateName(d.id))} · ${o ? LVN[o.lvl] + (o.hand ? " (logged by hand)" : "") : "Not yet"}</div>` +
     (o && o.places.length ? `<ul>${o.places.map(p => `<li><b>${esc(p.n)}</b><small>${esc([...new Set(p.visits.map(v => v.trip.name))].join(", "))}</small></li>`).join("")}</ul>` : "") +
-    `<p class="note" style="margin-top:10px">Use ✎ Edit on the map to log this county by hand.</p>`;
+    `<p class="note own" style="margin-top:10px">Use ✎ Edit on the map to log this county by hand.</p>`;
   info.classList.add("on");
 }
 const stateName = fips => (states.find(s => s.id === fips.slice(0, 2)) || { properties: { name: "" } }).properties.name;
@@ -684,7 +695,7 @@ function statsScoped() {
   const [label, inS] = SCOPES[scope];
   const ps = PLACES.filter(p => shown(p) && inS(p.c)), conf = ps.filter(p => p.st === "visited");
   const extra = (a, b) => a > b ? `<small>incl. ${a - b} unconfirmed</small>` : "<small>&nbsp;</small>";
-  const box = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat"><b>${v}</b><span>${l}</span>${x}</div>`;
+  const box = statBox;
   const nights = new Set(); HOLDS.forEach(h => { if (h.s.lvl === "stayed" && inS(h.s.c)) for (let d = Math.floor(h.a); d < Math.floor(h.e); d++) nights.add(d); });
   const trips = TRIPS.filter(t => okSt(t.status) && t.stops.some(s => inS(s.c) && okSt(stOf(s, t))));
   let h = "";
@@ -767,8 +778,9 @@ function updateNow() {
 }
 function counter(lim) {
   const ps = PLACES.filter(p => shown(p) && (lim === Infinity || p.first <= lim));
-  const cs = new Set(ps.map(p => p.c)), ss = new Set(ps.filter(p => p.c === US).map(p => p.s));
-  $("#counter").innerHTML = `<b>${cs.size}</b> countries · <b>${ss.size}</b> states · <b>${ps.length}</b> places`;
+  const cs = new Set(ps.map(p => p.c)), ss = lim === Infinity ? stateLv : new Set(ps.filter(p => p.c === US).map(p => p.s));
+  const n = (v, one, many) => `<b>${v}</b> ${v === 1 ? one : many}`;
+  $("#counter").innerHTML = [n(cs.size, "country", "countries"), n(ss.size, "state", "states"), n(ps.length, "place", "places")].join(" · ") + (lim === Infinity ? "" : " so far, on dated trips");
 }
 
 /* ---------- calendar ---------- */
@@ -853,6 +865,8 @@ function playTrip(t) {
 }
 
 /* ---------- stats ---------- */
+const KEY_STATS = new Set(["countries", "US states", "US counties", "miles traveled", "trips", "nights here"]);
+const statBox = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat${KEY_STATS.has(l) ? " key" : ""}"><b>${v}</b><span>${l}</span>${x}</div>`; // phones show the key ones first
 let scope = "world";
 const SCOPES = { world: ["The world", () => true], usa: ["The USA", c => c === US], };
 const contOf = c => CTRY[c] ? CTRY[c][1] : CONTINENT[c];
@@ -873,7 +887,7 @@ function stats() {
   const nCo = countyLevel.size;
   const popUS = d3.sum(Object.entries(POP), ([k, v]) => +k.slice(0, 2) <= 56 ? v : 0), popGot = d3.sum([...countyLevel.keys()], k => POP[k] || 0);
   const extra = (a, b) => a > b ? `<small>incl. ${a - b} unconfirmed</small>` : "<small>&nbsp;</small>";
-  const box = (v, l, x = "<small>&nbsp;</small>") => `<div class="stat"><b>${v}</b><span>${l}</span>${x}</div>`;
+  const box = statBox;
   $("#stats").innerHTML = box(cs.size, "countries", extra(cs.size, csC.size)) + box(cont.size, "continents") + box(ss.size, "US states", extra(ss.size, ssC.size)) +
     box(provinces ? provLevel.size : "…", "states &amp; provinces", `<small>worldwide</small>`) + box(nCo, "US counties", `<small>of ${d3.format(",")(counties.length)}</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
     (popUS ? box(Math.round(popGot / 1e6) + "M", "people live in my counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
@@ -936,7 +950,7 @@ function renderTrips() {
       ${t.note ? `<p>${esc(t.note)}</p>` : ""}
       <div class="stops">${t.mine || t.stops.some(s => s.by) ? t.stops.map(s => `${s.by ? `<span class="by" title="${esc(BY.find(b => b[0] === byOf(s.by))?.[1].slice(2) || "")}">${BY.find(b => b[0] === byOf(s.by))?.[1].slice(0, 2) || ""}</span>` : "→ "}${esc(s.n)}`).join(" ") : uniq.slice(0, 14).map(esc).join(" → ") + (uniq.length > 14 ? " …" : "")}</div>
       <div class="note">${esc(ctry.join(" · "))}</div>
-      <div class="acts">${t.status !== "planned" && t.stops.some(s => s.d0) ? `<button class="btn pri" data-play="${t.id}">▶ Replay trip</button>` : ""}<button class="btn" data-show="${t.id}">Show on map</button><button class="btn" data-edit="${t.id}">✎ Edit</button></div></article>`;
+      <div class="acts">${t.status !== "planned" && t.stops.some(s => s.d0) ? `<button class="btn pri" data-play="${t.id}">▶ Replay trip</button>` : ""}<button class="btn" data-show="${t.id}">Show on map</button><button class="btn own" data-edit="${t.id}">✎ Edit</button></div></article>`;
   }).join("");
   $$("[data-play]").forEach(b => b.onclick = () => playTrip(TRIPS.find(t => t.id === b.dataset.play)));
   $$("[data-show]").forEach(b => b.onclick = () => showTrip(TRIPS.find(t => t.id === b.dataset.show)));
@@ -963,12 +977,12 @@ function renderPlaces() {
       list.sort((a, b) => b.lvl - a.lvl || a.n.localeCompare(b.n));
       return `<div class="ctry"><h4>${esc(c === US ? "United States" : c)} <span>${list.length} place${list.length > 1 ? "s" : ""}</span></h4>${list.map(p => {
         const yrs = [...new Set(p.visits.filter(v => v.d0 && v.st !== "planned").map(v => v.d0.slice(0, 4)))].join(", ");
-        return `<div class="pl" data-n="${esc(p.n)}" data-c="${esc(p.c)}"><span><i class="dot" style="background:${LVC[p.lvl]}"></i>${esc(p.n)}${p.s && c === US ? `<span class="note">, ${esc(p.s)}</span>` : ""}${p.st === "likely" ? ' <span class="badge b-likely">?</span>' : ""}</span><small>${LVN[p.lvl]}${yrs ? " · " + yrs : ""}</small></div>`;
+        return `<div class="pl" data-n="${esc(p.n)}" data-c="${esc(p.c)}" data-s="${esc(p.s)}"><span><i class="dot" style="background:${LVC[p.lvl]}"></i>${esc(p.n)}${p.s && c === US ? `<span class="note">, ${esc(p.s)}</span>` : ""}${p.st === "likely" ? ' <span class="badge b-likely">?</span>' : ""}</span><small>${LVN[p.lvl]}${yrs ? " · " + yrs : ""}</small></div>`;
       }).join("")}</div>`;
     }).join("")}</div></div>`;
   }).join("");
   $$(".pl").forEach(el => el.onclick = () => {
-    const p = PLACES.find(x => x.n === el.dataset.n && x.c === el.dataset.c);
+    const p = PLACES.find(x => x.n === el.dataset.n && x.c === el.dataset.c && (x.s || "") === el.dataset.s);
     if (playing) pause(); started = false;
     if (mode !== "world") setMode("world"); else { drawRoutes(); paint(); revealPlaces(); }
     fitPts([p], 800, 30); openPlace(p); $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1318,7 +1332,7 @@ function renderCounties() {
   const byLvl = [4, 3, 2, 1].map(l => [...countyLevel.values()].filter(o => o.lvl === l).length);
   $("#cSummary").innerHTML = `<div class="stats" style="margin-top:0"><div class="stat"><b>${got}</b><span>counties of ${tot.toLocaleString()}</span><small>${(got / tot * 100).toFixed(1)}%</small></div><div class="stat"><b>${stN}</b><span>states of 51</span><small>incl. DC</small></div></div>
     <div class="card" style="margin-top:12px">${[4, 3, 2, 1].map((l, i) => `<div class="prog"><i class="sw" style="background:${LVC[l]}"></i><span style="width:110px">${LVN[l]}</span><b>${byLvl[i]}</b></div>`).join("")}
-    <p class="note">Counties come from stops on the map. Drive-throughs count once you add the drive or paint them with ✎ Edit.</p></div>
+    <p class="note">Counties come from stops on the map. <span class="own">Drive-throughs count once you add the drive or paint them with ✎ Edit.</span></p></div>
     <div class="card" style="margin-top:12px"><b>States not yet visited</b><p class="note">${rows.filter(r => !r.st && !r.got).map(r => esc(r.n)).join(", ")}</p></div>`;
   rows.sort((a, b) => sortDir * ((a[sortKey] > b[sortKey]) - (a[sortKey] < b[sortKey])) || a.n.localeCompare(b.n));
   const th = (k, l, n) => `<th data-k="${k}" class="${n ? "n" : ""}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`;
@@ -1444,7 +1458,7 @@ function renderBucket() {
     <div class="card"><h3>US states</h3>${prog(ss.size, 50)}<p class="note">Next up: ${esc(d3.shuffle(states.filter(s => +s.id <= 56 && s.id !== "11").map(s => s.properties.name).filter(n => !ss.has(n))).slice(0, 6).join(", "))}</p></div>`;
   for (const [k, title, sub] of lists) {
     const items = bucketItems(k); const n = items.filter(i => i.done).length;
-    html += `<details class="card"><summary>${title}${prog(n, items.length)}</summary>${sub ? `<p class="note">${sub}</p>` : ""}<div class="checks">${items.map(i => `<label><input type="checkbox" data-l="${k}" data-n="${esc(i.n)}" ${i.done ? "checked" : ""} ${i.auto ? "disabled" : ""}><span>${esc(i.n)}${i.auto ? ' <span class="auto">✓ been</span>' : i.near && !i.done ? ' <span class="note">· nearby</span>' : ""}</span></label>`).join("")}</div></details>`;
+    html += `<details class="card"><summary>${title}${prog(n, items.length)}</summary>${sub ? `<p class="note">${sub}</p>` : ""}<div class="checks">${items.map(i => `<label><input type="checkbox" data-l="${k}" data-n="${esc(i.n)}" ${i.done ? "checked" : ""} ${i.auto || !owner ? "disabled" : ""}><span>${esc(i.n)}${i.auto ? ' <span class="auto">✓ been</span>' : i.near && !i.done ? ' <span class="note">· nearby</span>' : ""}</span></label>`).join("")}</div></details>`;
   }
   const near = (k, label, f) => { const it = bucketItems(k).filter(i => i.near); return `<details class="card"><summary>${label}<div class="prog"><b>${it.length}</b><span class="note">within 8 miles of somewhere I've been</span></div></summary><div class="checks">${it.map(i => `<label><span>${esc(i.n)} <span class="note">${f(i)}</span></span></label>`).join("")}</div></details>`; };
   if (METROS.length) {
@@ -1500,6 +1514,8 @@ function refresh() {
   PLACES = buildPlaces(); buildTimeline(); computeLevels(); computeProv(); stats(); legend(); detail = null;
   drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas();
 }
+$("#layersBtn").onclick = () => { const on = $("#layers").classList.toggle("open"); $("#layersBtn").setAttribute("aria-expanded", on); document.documentElement.style.setProperty("--tb", ($(".maptools").offsetHeight + 16) + "px"); };
+$("#moreStats").onclick = () => { const on = $("#stats").classList.toggle("all"); $("#moreStats").setAttribute("aria-expanded", on); $("#moreStats").textContent = on ? "Fewer stats" : "More stats"; };
 $("#oRoutes").onchange = e => { opt.routes = e.target.checked; drawRoutes(); };
 $("#oStates").onchange = e => { opt.states = e.target.checked; applyLevel(); };
 $("#oBucket").onchange = e => { opt.bucket = e.target.value; drawBucket(); };
@@ -1507,6 +1523,18 @@ $("#oHwy").onchange = e => { opt.hwy = e.target.checked; drawHwy(); legend(); };
 $("#oPop").onchange = e => { opt.pop = e.target.checked; paint(); drawPop(); legend(); };
 svg.on("click", () => d3.select("#labels").selectAll("*").remove());
 addEventListener("keydown", e => { if (e.key === " " && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); playing ? pause() : play(); } if (e.key === "Escape") info.classList.remove("on"); });
+
+// the world map draws French Guiana, Réunion etc. as part of France: give them their own shape so a trip to Paris doesn't shade South America
+const inEuropeanFrance = ([lon, lat]) => lon > -6 && lon < 10 && lat > 41 && lat < 52;
+function splitFrance(list) {
+  return list.flatMap(f => {
+    if (f.properties.name !== "France" || f.geometry.type !== "MultiPolygon") return [f];
+    const home = [], away = [];
+    f.geometry.coordinates.forEach(p => (inEuropeanFrance(d3.geoCentroid({ type: "Polygon", coordinates: p })) ? home : away).push(p));
+    const part = (name, coordinates) => ({ ...f, properties: { ...f.properties, name }, geometry: { type: "MultiPolygon", coordinates } });
+    return away.length ? [part("France", home), part("Overseas France", away)] : [f];
+  });
+}
 
 /* ---------- load ---------- */
 Promise.all([
@@ -1521,6 +1549,7 @@ Promise.all([
 ]).then(([w, u, b, pop, cities, metros, ctry, lakes]) => {
   world = w; us = u; BK = b; POP = pop; CITIES = cities; METROS = metros; CTRY = ctry; LAKES = lakes;
   countries = topojson.feature(w, w.objects.countries).features;
+  countries = splitFrance(countries);
   states = topojson.feature(u, u.objects.states).features;
   counties = topojson.feature(u, u.objects.counties).features.filter(c => +c.id.slice(0, 2) <= 56);
   counties.forEach(c => c.bb = d3.geoBounds(c));

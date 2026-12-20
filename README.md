@@ -22,6 +22,8 @@ Everywhere I've been since 2017, as an interactive atlas: <https://zachzc3.githu
 
 ## Editing
 
+The editing tools (Add trip, Edit, Start fresh, bucket-list checks) are hidden from visitors. Open the site once with `?edit` to show them in that browser, `?view` to hide them again. This only hides the buttons: edits are always local to the browser they're made in.
+
 Everything lives in `js/data.js`: trips, stops, dates and the bases trips start from. Each trip or stop has a `status`:
 `visited` (confirmed), `likely` (from planning notes, not confirmed) or `planned` (didn't go).
 

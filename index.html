@@ -209,6 +209,24 @@ details.card summary .prog{font:400 14px Inter,sans-serif;margin-top:8px}
 .note{font-size:13px;color:var(--mute)}
 footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);font-size:13px}
 @media (max-width:640px){.maptools>.seg{max-width:100%;overflow-x:auto}.maptools>.seg button{flex:none;white-space:nowrap}.legend{display:none}#map{height:58vh}}
+/* editing tools: shown only in my browser (?edit) */
+body:not(.owner) .own{display:none!important}
+#layers{display:contents}
+#layersBtn,#moreStats{display:none}
+@media (max-width:640px){
+#stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
+#stats .stat{padding:8px 9px}#stats .stat b{font-size:21px}#stats .stat span{font-size:12px;line-height:1.3;display:block}#stats .stat small{font-size:11px;line-height:1.3}
+#stats:not(.all) .stat:not(.key),#stats:not(.all) .stat small{display:none}
+#stats.all{grid-template-columns:repeat(3,minmax(0,1fr))}
+#moreStats{display:block;margin-top:8px;background:none}
+.maptools{left:10px;right:10px}
+.maptools>.seg{flex:1 1 calc(100% - 90px);max-width:calc(100% - 76px);scrollbar-width:none}.maptools>.seg::-webkit-scrollbar{display:none}
+#layersBtn{display:inline-flex;color:var(--ink)}#layersBtn[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+#layers{display:none}#layers.open{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.tb-gap{display:none}
+#map{height:min(50vh,380px);min-height:320px}
+#map:not(.zoomed):not(.globe):not(.editing){touch-action:pan-y}
+}
 </style>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232340c4'/><text x='16' y='22.5' font-family='Arial,sans-serif' font-size='18' font-weight='800' text-anchor='middle' fill='%23fff'>Ta</text></svg>">
 <meta property="og:type" content="website">
@@ -230,6 +248,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <a class="hub" href="https://zachzc3.github.io/">← All projects</a>
   </div>
   <div class="stats" id="stats"></div>
+  <button class="btn" id="moreStats" aria-expanded="false" aria-controls="stats">More stats</button>
 </header>
 
 <main class="wrap">
@@ -242,6 +261,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
       <div class="seg" role="group" aria-label="Jump to">
         <button id="globeBtn" aria-pressed="false" title="Spin the globe">🌐 Globe</button><button data-view="world" aria-pressed="true">World</button><button data-view="usa">USA</button><button data-view="namerica" title="North America">N. America</button><button data-view="samerica" title="South America">S. America</button><button data-view="europe">Europe</button><button data-view="africa">Africa</button><button data-view="asia">Asia</button><button data-view="oceania">Oceania</button>
       </div>
+      <button class="chip" id="layersBtn" aria-expanded="false" aria-controls="layers">Layers</button>
+      <div id="layers">
       <label class="chip"><input type="checkbox" id="oStates" checked> US states</label>
       <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
 
@@ -252,9 +273,10 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
         <option value="michelin">Michelin stars</option><option value="food">Top 101 food</option><option value="stadiums">NFL &amp; MLB stadiums</option>
         <option value="venues">Venues attended</option><option value="capitols">State capitols</option><option value="libraries">Presidential libraries</option>
         <option value="americana">Peak Americana</option></select></label>
+      </div>
       <span class="tb-gap"></span>
-      <button class="chip addTrip">＋ Add trip</button>
-      <button class="chip editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
+      <button class="chip own addTrip">＋ Add trip</button>
+      <button class="chip own editbtn" id="mEdit" aria-pressed="false">✎ Edit</button>
     </div>
 
     <div id="editbar" hidden>
@@ -317,9 +339,9 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
   <section class="pane" id="p-trips" hidden>
     <h2>Trips</h2>
-    <p class="sub">Every trip in the folders, newest first. "Unconfirmed" means the notes have real flights and prices but nothing proves the trip happened; edit <code>js/data.js</code> to confirm or remove it.</p>
+    <p class="sub">Every trip, newest first. "Unconfirmed" means I planned and priced it but haven't checked that it happened.</p>
     <div class="filters" id="tripFilters"></div>
-    <p><button class="btn pri addTrip">＋ Add a trip</button> <button class="btn freshBtn">Start fresh…</button> <span class="note" id="hiddenTrips"></span> <span class="note">List the places in the order you went and how you got to each; drives follow the highways and count every county on the way.</span></p>
+    <p class="own"><button class="btn pri addTrip">＋ Add a trip</button> <button class="btn freshBtn">Start fresh…</button> <span class="note" id="hiddenTrips"></span> <span class="note">List the places in the order you went and how you got to each; drives follow the highways and count every county on the way.</span></p>
     <div class="grid" id="tripGrid"></div>
   </section>
 
@@ -334,8 +356,8 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
     <p class="sub">Countries I've been to, the share of each continent's people who live in them (Natural Earth population estimates), and cities over 300,000 people within 20 miles of somewhere I've been.</p>
     <table id="contTable"></table>
     <h2 style="margin-top:36px">Counties &amp; states</h2>
-    <p class="sub">A county counts once a stop or a drive goes through it. Like county-collecting sites, it's more fun to log every county you drive through: turn on <b>Edit counties</b>, then zoom in on the map and click or drag across counties to paint them, or use <b>＋ Add trip</b> to log a drive.</p>
-    <div class="filters">
+    <p class="sub">A county counts once a stop or a drive goes through it. <span class="own">Turn on <b>Edit counties</b>, then zoom in on the map and click or drag across counties to paint them, or use <b>＋ Add trip</b> to log a drive.</span></p>
+    <div class="filters own">
       <button class="btn" id="editC" aria-pressed="false">Edit counties</button>
       <button class="btn" id="copyC">Copy for data.js</button>
       <button class="btn" id="resetC">Clear my edits</button>
@@ -358,7 +380,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
   <section class="pane" id="p-bucket" hidden>
     <h2>Bucket list</h2>
-    <p class="sub">Lists from the Bucket List folder. Checks are saved in this browser. To make them permanent, add them to <code>BUCKET_DONE</code> in <code>js/data.js</code>. Use the map's Overlay menu to see any list on the map.</p>
+    <p class="sub">What I've done and what's left. <span class="own">Checks are saved in this browser; to make them permanent, add them to <code>BUCKET_DONE</code> in <code>js/data.js</code>.</span> Use the map's Overlay menu to see any list on the map.</p>
     <div class="grid" id="bucketGrid"></div>
   </section>
 
@@ -391,7 +413,7 @@ footer{border-top:1px solid var(--line);padding:20px 0 40px;color:var(--mute);fo
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
-<script src="js/data.js?v=6"></script>
-<script src="js/app.js?v=19"></script>
+<script src="js/data.js?v=7"></script>
+<script src="js/app.js?v=20"></script>
 </body>
 </html>

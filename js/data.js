@@ -54,6 +54,30 @@ const TRIPS = [
     ]
   },
   {
+    id: "rocky-point-2017", from: "Phoenix", name: "Rocky Point", year: 2017, kind: "family", status: "visited",
+    note: "Fall break on the beach in Puerto Peñasco.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: "2017-10-08", d1: "2017-10-12", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "family-europe-2018", from: "Phoenix", name: "Europe with Family", year: 2018, kind: "family", status: "visited",
+    note: "A day in New York, then Paris, a day queueing at Wimbledon, the Swiss Alps, the Croatian coast, Rome and Barcelona.",
+    stops: [
+      { n: "New York City", lat: 40.7128, lon: -74.006, c: US, s: "New York", d0: "2018-06-30", d1: "2018-06-30", lvl: "visited", note: "Day layover on the way out" },
+      { n: "Paris", lat: 48.8566, lon: 2.3522, c: "France", d0: "2018-07-01", d1: "2018-07-03", lvl: "stayed", note: "Sainte-Chapelle, the Eiffel Tower, Sacré-Cœur, the Catacombs" },
+      { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2018-07-03", d1: "2018-07-06", lvl: "stayed", note: "Wimbledon, No. 2 Court" },
+      { n: "Interlaken", lat: 46.6863, lon: 7.8632, c: "Switzerland", d0: "2018-07-07", d1: "2018-07-09", lvl: "stayed" },
+      { n: "Lucerne", lat: 47.0502, lon: 8.3093, c: "Switzerland", d0: "2018-07-10", d1: "2018-07-10", lvl: "passed" },
+      { n: "Zurich", lat: 47.3769, lon: 8.5417, c: "Switzerland", d0: "2018-07-10", d1: "2018-07-10", lvl: "stayed" },
+      { n: "Split", lat: 43.5081, lon: 16.4402, c: "Croatia", d0: "2018-07-11", d1: "2018-07-14", lvl: "stayed" },
+      { n: "Klis", lat: 43.56, lon: 16.523, c: "Croatia", d0: "2018-07-14", d1: "2018-07-14", lvl: "visited" },
+      { n: "Trogir", lat: 43.517, lon: 16.2515, c: "Croatia", d0: "2018-07-14", d1: "2018-07-14", lvl: "visited" },
+      { n: "Rome", lat: 41.9028, lon: 12.4964, c: "Italy", d0: "2018-07-15", d1: "2018-07-17", lvl: "stayed" },
+      { n: "Barcelona", lat: 41.3851, lon: 2.1734, c: "Spain", d0: "2018-07-18", d1: "2018-07-23", lvl: "stayed" }
+    ]
+  },
+  {
     id: "acc-2020", from: "Phoenix", name: "ACC Championship", year: 2020, kind: "football", status: "visited",
     note: "Notre Dame vs Clemson at Bank of America Stadium.",
     stops: [{ n: "Charlotte", lat: 35.2271, lon: -80.8431, c: US, s: "North Carolina", d0: "2020-12-18", d1: "2020-12-20", lvl: "stayed" }]
@@ -69,6 +93,13 @@ const TRIPS = [
     stops: [{ n: "Indianapolis", lat: 39.7684, lon: -86.1581, c: US, s: "Indiana", d0: "2021-03-18", d1: "2021-03-22", lvl: "stayed" }]
   },
   {
+    id: "cabo-2021", from: "Phoenix", name: "Cabo San Lucas", year: 2021, kind: "family", status: "visited",
+    note: "A week at the tip of Baja California.",
+    stops: [
+      { n: "Cabo San Lucas", lat: 22.8905, lon: -109.9167, c: "Mexico", d0: "2021-05-30", d1: "2021-06-04", lvl: "stayed" }
+    ]
+  },
+  {
     id: "wisconsin-2021", name: "Notre Dame vs Wisconsin", year: 2021, kind: "football", status: "visited",
     note: "Shamrock Series game at Soldier Field.",
     stops: [{ n: "Chicago", lat: 41.8781, lon: -87.6298, c: US, s: "Illinois", d0: "2021-09-25", d1: "2021-09-25", lvl: "visited" }]
@@ -77,6 +108,26 @@ const TRIPS = [
     id: "derby-2022", name: "Kentucky Derby", year: 2022, kind: "sports", status: "visited",
     note: "Two-day general admission for the Oaks and the Derby at Churchill Downs.",
     stops: [{ n: "Louisville", lat: 38.2527, lon: -85.7585, c: US, s: "Kentucky", d0: "2022-05-06", d1: "2022-05-07", lvl: "stayed" }]
+  },
+  {
+    id: "oregon-2022", from: "Phoenix", name: "Oregon", year: 2022, kind: "family", status: "visited",
+    note: "Eugene, the Cascades waterfalls, Silver Falls, then up the coast to Cannon Beach and Astoria and back through Portland.",
+    stops: [
+      { n: "Eugene", lat: 44.0521, lon: -123.0868, c: US, s: "Oregon", d0: "2022-07-03", d1: "2022-07-03", lvl: "stayed" },
+      { n: "Sahalie Falls", lat: 44.349, lon: -121.997, c: US, s: "Oregon", d0: "2022-07-04", d1: "2022-07-04", lvl: "visited" },
+      { n: "Silver Falls State Park", lat: 44.878, lon: -122.656, c: US, s: "Oregon", d0: "2022-07-05", d1: "2022-07-05", lvl: "visited" },
+      { n: "Lincoln City", lat: 44.9582, lon: -124.0178, c: US, s: "Oregon", d0: "2022-07-05", d1: "2022-07-06", lvl: "stayed" },
+      { n: "Cannon Beach", lat: 45.8918, lon: -123.9615, c: US, s: "Oregon", d0: "2022-07-07", d1: "2022-07-07", lvl: "visited" },
+      { n: "Astoria", lat: 46.1879, lon: -123.8313, c: US, s: "Oregon", d0: "2022-07-07", d1: "2022-07-07", lvl: "visited" },
+      { n: "Portland", lat: 45.5152, lon: -122.6784, c: US, s: "Oregon", d0: "2022-07-07", d1: "2022-07-08", lvl: "stayed" }
+    ]
+  },
+  {
+    id: "rocky-point-2022", from: "Phoenix", name: "Rocky Point", year: 2022, kind: "family", status: "visited",
+    note: "Back to Puerto Peñasco. Dates not recorded.",
+    stops: [
+      { n: "Puerto Peñasco", lat: 31.3266, lon: -113.58, c: "Mexico", d0: null, d1: null, lvl: "stayed" }
+    ]
   },
   {
     id: "study-abroad-2023", from: "Phoenix", name: "Study Abroad: London & Weekend Trips", year: 2023, kind: "study", status: "visited",
@@ -88,7 +139,14 @@ const TRIPS = [
       { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-02-20", d1: "2023-03-02", lvl: "lived" },
       { n: "Salzburg", lat: 47.8095, lon: 13.055, c: "Austria", d0: "2023-03-03", d1: "2023-03-03", lvl: "stayed", st: "likely", note: "Sound of Music tour, Hohensalzburg Fortress" },
       { n: "Vienna", lat: 48.2082, lon: 16.3738, c: "Austria", d0: "2023-03-04", d1: "2023-03-05", lvl: "stayed", st: "likely", note: "Schönbrunn, the Ringstrasse, the Belvedere" },
-      { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-03-06", d1: "2023-03-22", lvl: "lived" },
+      { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-03-06", d1: "2023-03-11", lvl: "lived" },
+      { n: "Athens", lat: 37.9838, lon: 23.7275, c: "Greece", d0: "2023-03-12", d1: "2023-03-14", lvl: "stayed" },
+      { n: "Santorini", lat: 36.4167, lon: 25.4324, c: "Greece", d0: "2023-03-15", d1: "2023-03-17", lvl: "stayed" },
+      { n: "Athens", lat: 37.9838, lon: 23.7275, c: "Greece", d0: "2023-03-18", d1: "2023-03-18", lvl: "stayed" },
+      { n: "Lisbon", lat: 38.7223, lon: -9.1393, c: "Portugal", d0: "2023-03-19", d1: "2023-03-19", lvl: "stayed" },
+      { n: "Sintra", lat: 38.7979, lon: -9.3902, c: "Portugal", d0: "2023-03-20", d1: "2023-03-20", lvl: "visited" },
+      { n: "Lisbon", lat: 38.7223, lon: -9.1393, c: "Portugal", d0: "2023-03-20", d1: "2023-03-21", lvl: "stayed" },
+      { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-03-22", d1: "2023-03-22", lvl: "lived" },
       { n: "Amsterdam", lat: 52.3676, lon: 4.9041, c: "Netherlands", d0: "2023-03-23", d1: "2023-03-26", lvl: "stayed", st: "likely", note: "$53 flight" },
       { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-03-27", d1: "2023-04-05", lvl: "lived" },
       { n: "Lourdes", lat: 43.0947, lon: -0.0459, c: "France", d0: "2023-04-06", d1: "2023-04-06", lvl: "stayed", st: "likely", note: "Easter weekend" },
@@ -109,12 +167,10 @@ const TRIPS = [
     ]
   },
   {
-    id: "family-europe-2023", name: "Paris & Wimbledon with Family", year: 2023, kind: "family", status: "visited", approx: true,
-    note: "Overnight through New York to Paris, then London for a day queueing at Wimbledon.",
+    id: "las-vegas-2023", from: "Phoenix", name: "Las Vegas", year: 2023, kind: "family", status: "visited",
+    note: "Three days on the Strip.",
     stops: [
-      { n: "New York City", lat: 40.6413, lon: -73.7781, c: US, s: "New York", d0: "2023-06-30", d1: "2023-06-30", lvl: "passed", note: "Day layover at JFK" },
-      { n: "Paris", lat: 48.8566, lon: 2.3522, c: "France", d0: "2023-07-01", d1: "2023-07-04", lvl: "stayed", note: "Sainte-Chapelle, the Eiffel Tower, Sacré-Cœur, the Catacombs" },
-      { n: "London", lat: 51.5072, lon: -0.1276, c: "United Kingdom", d0: "2023-07-05", d1: "2023-07-09", lvl: "stayed", note: "Wimbledon, No. 2 Court" }
+      { n: "Las Vegas", lat: 36.1699, lon: -115.1398, c: US, s: "Nevada", d0: "2023-06-14", d1: "2023-06-16", lvl: "stayed" }
     ]
   },
   {
@@ -168,6 +224,22 @@ const TRIPS = [
     ]
   },
   {
+    id: "southeast-asia-2025", from: "Phoenix", name: "Bali, Vietnam & Singapore", year: 2025, kind: "family", status: "visited", approx: true,
+    note: "Ubud and the Gili Islands, then Hanoi, Ha Long Bay and Ho Chi Minh City.",
+    stops: [
+      { n: "Ubud", lat: -8.5069, lon: 115.2625, c: "Indonesia", d0: "2025-06-15", d1: "2025-06-16", lvl: "stayed", note: "Bali" },
+      { n: "Gili Trawangan", lat: -8.3505, lon: 116.0419, c: "Indonesia", d0: "2025-06-17", d1: "2025-06-19", lvl: "stayed" },
+      { n: "Kuta", lat: -8.7233, lon: 115.1723, c: "Indonesia", d0: "2025-06-20", d1: "2025-06-21", lvl: "stayed", note: "Bali" },
+      { n: "Hanoi", lat: 21.0278, lon: 105.8342, c: "Vietnam", d0: "2025-06-22", d1: "2025-06-22", lvl: "stayed" },
+      { n: "Ha Long Bay", lat: 20.864, lon: 107.076, c: "Vietnam", d0: "2025-06-23", d1: "2025-06-24", lvl: "stayed" },
+      { n: "Hanoi", lat: 21.0278, lon: 105.8342, c: "Vietnam", d0: "2025-06-25", d1: "2025-06-25", lvl: "stayed" },
+      { n: "Ho Chi Minh City", lat: 10.8231, lon: 106.6297, c: "Vietnam", d0: "2025-06-26", d1: "2025-06-27", lvl: "stayed" },
+      { n: "Củ Chi", lat: 11.061, lon: 106.529, c: "Vietnam", d0: "2025-06-28", d1: "2025-06-28", lvl: "visited" },
+      { n: "Ho Chi Minh City", lat: 10.8231, lon: 106.6297, c: "Vietnam", d0: "2025-06-28", d1: "2025-06-28", lvl: "stayed" },
+      { n: "Singapore", lat: 1.3521, lon: 103.8198, c: "Singapore", d0: "2025-06-29", d1: "2025-06-29", lvl: "passed", note: "Changi Airport" }
+    ]
+  },
+  {
     id: "pittsburgh-2025", name: "Pittsburgh Weekend", year: 2025, kind: "sports", status: "visited",
     note: "Reds at PNC Park, the Warhol, the Cathedral of Learning and the Duquesne Incline.",
     stops: [{ n: "Pittsburgh", lat: 40.4406, lon: -79.9959, c: US, s: "Pennsylvania", d0: "2025-08-08", d1: "2025-08-10", lvl: "stayed" }]
@@ -180,7 +252,18 @@ const TRIPS = [
   {
     id: "dana-point-2026", from: "Phoenix", name: "Dana Point", year: 2026, kind: "trip", status: "visited",
     note: "Whale watching, the Bluff Top Trail, 1000 Steps Beach and the Pirate Tower in Laguna.",
-    stops: [{ n: "Dana Point", lat: 33.4672, lon: -117.6981, c: US, s: "California", d0: null, d1: null, lvl: "stayed" }]
+    stops: [{ n: "Dana Point", lat: 33.4672, lon: -117.6981, c: US, s: "California", d0: "2026-04-23", d1: "2026-04-25", lvl: "stayed" }]
+  },
+  {
+    id: "yellowstone-2026", from: "Phoenix", name: "Yellowstone & Bozeman", year: 2026, kind: "family", status: "visited",
+    note: "Old Faithful and the geyser basins one day, Mammoth Hot Springs and the north side another, then the mountains around Bozeman.",
+    stops: [
+      { n: "Bozeman", lat: 45.677, lon: -111.0429, c: US, s: "Montana", d0: "2026-06-15", d1: "2026-06-15", lvl: "stayed" },
+      { n: "Yellowstone", lat: 44.46, lon: -110.828, c: US, s: "Wyoming", d0: "2026-06-16", d1: "2026-06-16", lvl: "visited", note: "Old Faithful and the geyser basins" },
+      { n: "Bozeman", lat: 45.677, lon: -111.0429, c: US, s: "Montana", d0: "2026-06-16", d1: "2026-06-17", lvl: "stayed" },
+      { n: "Mammoth Hot Springs", lat: 44.9766, lon: -110.7041, c: US, s: "Wyoming", d0: "2026-06-18", d1: "2026-06-18", lvl: "visited" },
+      { n: "Bozeman", lat: 45.677, lon: -111.0429, c: US, s: "Montana", d0: "2026-06-18", d1: "2026-06-23", lvl: "stayed" }
+    ]
   },
   {
     id: "sports-venues", name: "Ballparks, Stadiums & Racetracks", year: null, kind: "sports", status: "visited",
@@ -304,4 +387,4 @@ const DRIVE_LOG = [];
 const REGION_LOG = {};
 
 /* Bucket-list items checked off, by list name and exact item name (see data/bucket.json). */
-const BUCKET_DONE = { parks: [], capitols: [], libraries: [], americana: [], stadiums: [] };
+const BUCKET_DONE = { parks: ["Yellowstone National Park"], capitols: [], libraries: [], americana: [], stadiums: [] };
