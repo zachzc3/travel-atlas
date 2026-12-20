@@ -29,7 +29,7 @@ const OTHER_BASES = [{ ...HOME, d0: "2015-01-01", d1: null, note: "Home" }];
 const bases = () => isMe() ? BASES : OTHER_BASES;
 const mineOnly = (k, d) => isMe() ? store.get(k, d) : d; // counties, regions and drives logged by hand are mine
 const LOG_C = () => !isMe() || fresh() ? {} : COUNTY_LOG, LOG_R = () => !isMe() || fresh() || typeof REGION_LOG === "undefined" ? {} : REGION_LOG, LOG_D = () => !isMe() || fresh() || typeof DRIVE_LOG === "undefined" ? [] : DRIVE_LOG;
-const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false, states: true };
+const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false, us: store.get("us", "states") === "counties" ? "counties" : "states" };
 let LAKES = null, CTRY = {}, POP = {}, CITIES = [], HWY = null, hwyP = null, METROS = [];
 let metroFilter = { top: 100, show: "all" };
 function metroStats() {
@@ -209,7 +209,7 @@ function loadProvinces() {
     provinces = topojson.feature(t, t.objects.provinces).features;
     provinces.tag = "prov";
     provinces.forEach(f => { rewind(f); f.p = f.properties; f.bb = d3.geoBounds(f); });
-    provMesh = topojson.mesh(t, t.objects.provinces, (a, b) => a !== b && a.properties.c === b.properties.c);
+    provMesh = topojson.mesh(t, t.objects.provinces, (a, b) => a !== b && a.properties.c === b.properties.c && a.properties.c !== US);
     adminIndex = idx;
     computeProv(); stats(); renderRegions();
     A3OF = new Map(provinces.map(f => [f.p.c, f.p.a3]));
@@ -318,22 +318,28 @@ function spinTo(lon, lat, z, dur = 900) {
   if (r1[0] - r0[0] > 180) r1[0] -= 360; if (r0[0] - r1[0] > 180) r1[0] += 360;
   d3.transition().duration(dur).tween("spin", () => t => { gRot = [r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t, 0]; gZoom = z0 + ((z ?? z0) - z0) * t; redrawGlobe(); });
 }
-const LEVEL_NOTE = { world: "Countries · zoom in for states and provinces", regions: "States & provinces · zoom in for counties and districts", detail: "Counties & districts" };
+const LEVEL_NOTE = { world: "Countries · zoom in for provinces", regions: "Provinces · zoom in for districts", detail: "Provinces & districts" };
+// the US is drawn once, as states or as counties (the switch on the map), never both: the two outlines don't match at the coast.
+// The globe and the replay always use states.
+let usNow = "states";
+const usMode = () => globe || (started && (playing || curT < T_END - 0.01)) ? "states" : opt.us;
 const levelOf = k => globe ? "world" : started && (playing || curT < T_END - 0.01) ? "world" : k < 1.8 ? "world" : k < 3.2 ? "regions" : "detail";
-function checkLevel() { const m = levelOf(zk); if (m !== mode) { mode = m; applyLevel(); } }
+function checkLevel() { const m = levelOf(zk); if (m !== mode || usMode() !== usNow) { mode = m; applyLevel(); } }
 function applyLevel() {
   const show = (sel, on) => d3.select(sel).attr("display", on ? null : "none");
-  show("#gS", mode === "world" && opt.states); show("#gP", mode !== "world"); show("#gM", mode !== "world");
-  show("#gK", mode === "detail"); show("#gD", mode === "detail");
+  usNow = usMode();
+  show("#gS", usNow === "states"); show("#gP", mode !== "world"); show("#gM", mode !== "world");
+  show("#gK", usNow === "counties"); $("#map").classList.toggle("far", zk < 3); show("#gD", mode === "detail");
   paint(); legend();
-  $("#lvlNote").textContent = LEVEL_NOTE[mode] + (mode === "detail" && detail ? ` · ${detail.meta.name}: ${detail.lv.label.toLowerCase()}` : "");
-  if (editing) $("#editWhat").textContent = mode === "world" ? "nothing yet: zoom in to paint" : mode === "regions" ? "states & provinces" : "counties (US) & provinces";
+  $$("#usSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.us === usNow));
+  $("#lvlNote").textContent = `US ${usNow} · ` + LEVEL_NOTE[mode] + (mode === "detail" && detail ? ` · ${detail.meta.name}: ${detail.lv.label.toLowerCase()}` : "");
+  if (editing) $("#editWhat").textContent = mode === "world" ? "US counties" : "US counties & world provinces";
 }
 // zoomed into a country other than the US: fetch its districts from alt-history-atlas
 function autoDetail() {
   if (globe || mode !== "detail" || zk < 6 || !adminIndex || !proj) return;
   const ll = proj.invert(zt.invert([W / 2, H / 2])); if (!ll) return;
-  const name = countryAt(ll[0], ll[1]); if (!name || name === US) return;
+  const name = countryAt(ll[0], ll[1]); if (name === US && detail) { detail = null; drawDetail(); applyLevel(); } if (!name || name === US) return;
   const a3 = A3OF.get(name);
   if (a3 && adminIndex[a3] && (!detail || detail.a3 !== a3)) openDetail(a3, true);
 }
@@ -442,7 +448,7 @@ function drawBase() {
   // states & provinces worldwide
   const gp = g.append("g").attr("id", "gP");
   if (provinces && !globe) {
-    gp.selectAll(".prov").data(provinces).join("path").attr("class", "county prov").attr("d", path)
+    gp.selectAll(".prov").data(provinces.filter(f => f.p.c !== US)).join("path").attr("class", "county prov").attr("d", path)
       .on("mousemove", (e, d) => { const o = provLevel.get(d.p.id); showTip(e, `<b>${esc(d.p.n)}</b>, ${esc(d.p.c)}<br><span>${esc(d.p.t || "")}</span>${o ? "<br>" + LVN[o.lvl] + (o.hand ? " (logged by hand)" : o.lk ? " (unconfirmed)" : "") : ""}`); })
       .on("mouseleave", hideTip).on("click", (e, d) => { if (!editing) openRegion(d); })
       .on("pointerdown", (e, d) => { if (editing && !e.shiftKey && e.button === 0) { e.preventDefault(); painting = true; paintUnit("regions", d.p.id); } })
@@ -502,10 +508,10 @@ function paint() {
     if (timed && lim !== Infinity) { const f = d3.min(o.places, p => p.first); if (!(f <= lim)) return base; }
     return `${base} lvl${o.lvl}${o.lk ? " lk" : ""}`;
   };
-  d3.selectAll("#gC .country").attr("class", d => d.properties.name === US && opt.states && mode === "world" ? "country" : cls("country", countryLv.get(d.properties.name), true));
+  d3.selectAll("#gC .country").attr("class", d => d.properties.name === US ? "country under" : mode !== "world" && provinces ? "country flat" : cls("country", countryLv.get(d.properties.name), true));
   d3.selectAll("#gS .ust").attr("class", d => cls("country ust", stateLv.get(d.properties.name), true));
   d3.selectAll(".prov").attr("class", d => { const o = provLevel.get(d.p.id); return o ? cls("county prov", o) : countryLv.has(d.p.c) && (d.p.c !== "France" || inEuropeanFrance(d.cen || (d.cen = d3.geoCentroid(d)))) ? "county prov inc" : "county prov"; });
-  if (opt.pop && mode === "detail") d3.selectAll(".uc").attr("class", d => countyLevel.has(d.id) ? "county uc vk" : "county uc").style("fill", d => POP[d.id] ? popColor(POP[d.id]) : null);
+  if (opt.pop && usNow === "counties") d3.selectAll(".uc").attr("class", d => countyLevel.has(d.id) ? "county uc vk" : "county uc").style("fill", d => POP[d.id] ? popColor(POP[d.id]) : null);
   else d3.selectAll(".uc").style("fill", null).attr("class", d => cls("county uc", countyLevel.get(d.id)));
   if (detail) d3.selectAll(".unit").attr("class", d => cls("county unit", detail.lvl.get(d.p.id)));
 }
@@ -734,7 +740,7 @@ function setMode(m) {
   else if (VIEWS[m]) VIEWS[m]();
 }
 $("#globeBtn").onclick = () => setGlobe(!globe);
-$$("[data-view]").forEach(b => b.onclick = () => { if (playing) pause(); started = false; setMode(b.dataset.view); });
+$$("[data-view]").forEach(b => b.onclick = () => { leaveReplay(); setMode(b.dataset.view); });
 function clearIdea() { d3.select("#labels").selectAll("*").remove(); d3.select("#ghosts").selectAll(".idea").remove(); }
 function play() {
   clearIdea();
@@ -907,7 +913,7 @@ function legend() {
   $("#legend").innerHTML = rows + (opt.likely ? `<div><i class="sw" style="background:repeating-linear-gradient(45deg,var(--stayed) 0 3px,var(--land) 3px 6px)"></i>Unconfirmed</div>` : "") +
     (opt.ghost ? `<div><i class="sw" style="border:1.5px dashed var(--plan)"></i>Didn't go</div>` : "") +
     (opt.hwy ? `<div><i class="sw" style="height:3px;background:#2f5d9a"></i>Interstates &amp; highways</div>` : "") +
-    (opt.pop ? (mode === "detail" ? `<div><i class="sw" style="width:60px;background:linear-gradient(90deg,#e8eef2,#1f4e79)"></i>Population, 1k → 5M</div><div><i class="sw" style="border:2px solid var(--accent)"></i>Counties I've been to</div>` : `<div><i class="sw" style="border-radius:50%;background:#1f4e79;opacity:.5"></i>Cities over 300k</div><div><i class="sw" style="border-radius:50%;background:var(--accent)"></i>Been there</div>`) : "");
+    (opt.pop ? (usNow === "counties" ? `<div><i class="sw" style="width:60px;background:linear-gradient(90deg,#e8eef2,#1f4e79)"></i>Population, 1k → 5M</div><div><i class="sw" style="border:2px solid var(--accent)"></i>Counties I've been to</div>` : `<div><i class="sw" style="border-radius:50%;background:#1f4e79;opacity:.5"></i>Cities over 300k</div><div><i class="sw" style="border-radius:50%;background:var(--accent)"></i>Been there</div>`) : "");
 }
 
 /* ---------- trips tab ---------- */
@@ -1318,6 +1324,7 @@ function setEditing(on) {
   if (on) {
     if (playing) pause(); started = false; info.classList.remove("on");
     if (globe) setGlobe(false);
+    if (opt.us !== "counties") setUs("counties");
     if (mode === "world") setMode("usa");
     applyLevel();
     $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1546,7 +1553,16 @@ function refresh() {
 $("#layersBtn").onclick = () => { const on = $("#layers").classList.toggle("open"); $("#layersBtn").setAttribute("aria-expanded", on); document.documentElement.style.setProperty("--tb", ($(".maptools").offsetHeight + 16) + "px"); };
 $("#moreStats").onclick = () => { const on = $("#stats").classList.toggle("all"); $("#moreStats").setAttribute("aria-expanded", on); $("#moreStats").textContent = on ? "Fewer stats" : "More stats"; };
 $("#oRoutes").onchange = e => { opt.routes = e.target.checked; drawRoutes(); };
-$("#oStates").onchange = e => { opt.states = e.target.checked; applyLevel(); };
+// leaving the replay shows every place and route again
+function leaveReplay() { if (!started) return; if (playing) pause(); started = false; curT = 0; scrub.value = 0; stopAt = null; camTrip = undefined; lastRevealN = -1; placeTrav(curT); drawRoutes(); paint(); revealPlaces(); updateNow(); }
+function setUs(v) {
+  opt.us = v; store.set("us", v);
+  leaveReplay();
+  if (globe && v === "counties") setGlobe(false);
+  if (v === "states" && editing) setEditing(false);
+  mode = levelOf(zk); applyLevel();
+}
+$$("#usSeg button").forEach(b => b.onclick = () => setUs(b.dataset.us));
 $("#oBucket").onchange = e => { opt.bucket = e.target.value; drawBucket(); };
 $("#oHwy").onchange = e => { opt.hwy = e.target.checked; drawHwy(); legend(); };
 $("#oPop").onchange = e => { opt.pop = e.target.checked; paint(); drawPop(); legend(); };

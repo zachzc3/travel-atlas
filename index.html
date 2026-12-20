@@ -44,6 +44,8 @@ h1 span{color:var(--accent)}
 #map:active{cursor:grabbing}
 .country,.county,.state{stroke:var(--border);stroke-width:.5px;vector-effect:non-scaling-stroke;fill:var(--land)}
 .county{stroke-width:.25px}
+.country.under{visibility:hidden}.country.flat{stroke:none}
+#map.far .uc{stroke-opacity:.35}
 .unit{stroke-width:.45px;stroke:var(--mute);stroke-opacity:.6}
 .mesh{fill:none;stroke:var(--border);stroke-width:.6px;vector-effect:non-scaling-stroke;pointer-events:none}
 .mesh.st{stroke:var(--mute);stroke-opacity:.5}
@@ -268,7 +270,7 @@ body.other .meonly{display:none!important}
       </div>
       <button class="chip" id="layersBtn" aria-expanded="false" aria-controls="layers">Layers</button>
       <div id="layers">
-      <label class="chip"><input type="checkbox" id="oStates" checked> US states</label>
+      <div class="seg" id="usSeg" role="group" aria-label="Show the US as"><button data-us="states" aria-pressed="true">States</button><button data-us="counties" aria-pressed="false">Counties</button></div>
       <label class="chip"><input type="checkbox" id="oRoutes" checked> Routes</label>
 
       <label class="chip"><input type="checkbox" id="oHwy"> Highways</label>
@@ -420,6 +422,6 @@ body.other .meonly{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=9"></script>
-<script src="js/app.js?v=22"></script>
+<script src="js/app.js?v=23"></script>
 </body>
 </html>
