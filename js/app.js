@@ -29,7 +29,7 @@ const OTHER_BASES = [{ ...HOME, d0: "2002-01-01", d1: null, note: "Home" }];
 const bases = () => isMe() ? BASES : OTHER_BASES;
 const mineOnly = (k, d) => isMe() ? store.get(k, d) : d; // counties, regions and drives logged by hand are mine
 const LOG_C = () => !isMe() || fresh() ? {} : COUNTY_LOG, LOG_R = () => !isMe() || fresh() || typeof REGION_LOG === "undefined" ? {} : REGION_LOG, LOG_D = () => !isMe() || fresh() || typeof DRIVE_LOG === "undefined" ? [] : DRIVE_LOG;
-const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false, us: ["country", "states", "counties"].includes(store.get("us", "states")) ? store.get("us", "states") : "states" };
+const opt = { likely: true, ghost: false, routes: true, bucket: "", hwy: false, pop: false, follow: store.get("follow", !matchMedia("(prefers-reduced-motion: reduce)").matches), us: ["country", "states", "counties"].includes(store.get("us", "states")) ? store.get("us", "states") : "states" };
 let LAKES = null, CTRY = {}, POP = {}, CITIES = [], HWY = null, hwyP = null, METROS = [];
 let metroFilter = { top: 100, show: "all" };
 function metroStats() {
@@ -118,7 +118,7 @@ function buildTimeline() {
   }
   HOLDS.sort((x, y) => x.a - y.a);
   KF = [];
-  const push = (t, loc, trip) => { if (KF.length && t <= KF[KF.length - 1].t) t = KF[KF.length - 1].t + 0.001; KF.push({ t, lat: loc.lat, lon: loc.lon, trip }); };
+  const push = (t, loc, trip, by) => { if (KF.length && t <= KF[KF.length - 1].t) t = KF[KF.length - 1].t + 0.001; KF.push({ t, lat: loc.lat, lon: loc.lon, trip, by, n: loc.n || loc.s?.n }); };
   T_START = tripHolds.length ? Math.floor(Math.min(...tripHolds.map(h => h.a))) - 3 : dayN("2015-06-04");
   push(T_START, baseAt(T_START), null);
   let lastBase = baseAt(T_START);
@@ -137,16 +137,23 @@ function buildTimeline() {
     for (const h of th.list) {
       const same = Math.abs(prev.lat - h.lat) < 1e-3 && Math.abs(prev.lon - h.lon) < 1e-3;
       const mv = same ? 0.001 : Math.min(0.35, (h.e - h.a) * 0.45);
-      push(h.a + mv, h, th.t); push(h.e - 0.001, h, th.t); prev = h;
+      push(h.a + mv, h, th.t, h.s.by || (h.s.p ? "drive" : prev !== home && /cruise/i.test(th.t.name) ? "boat" : null)); push(h.e - 0.001, h, th.t); prev = h;
     }
     const back = tripBack(th.t, Math.ceil(th.e));
-    push(th.e + 0.5, back, th.t); lastBase = back;
+    push(th.e + 0.5, back, th.t, th.t.backBy || (th.t.backP ? "drive" : null)); lastBase = back;
     while (bi < baseMoves.length && baseMoves[bi].d <= th.e) bi++;
   }
   while (bi < baseMoves.length) { const { d, b } = baseMoves[bi++]; if (b.n !== lastBase.n) { push(d, lastBase, null); push(d + 0.5, b, null); lastBase = b; } }
   T_END = Math.max(today, KF[KF.length - 1].t + 3);
   push(T_END, lastBase, null);
   KF.forEach((k, i) => { if (i) k.ip = d3.geoInterpolate([KF[i - 1].lon, KF[i - 1].lat], [k.lon, k.lat]); });
+  // each leg of a trip: flown if logged that way, or over 275 miles with nothing logged; secs is how long the replay spends on it
+  KF.forEach((k, i) => {
+    const p = KF[i - 1]; k.leg = null; if (!p || !k.trip || k.trip !== p.trip) return;
+    const d = d3.geoDistance([p.lon, p.lat], [k.lon, k.lat]); if (d * MI < 3) return;
+    const fly = k.by ? k.by === "fly" : d * MI > 275;
+    k.leg = { d, fly, secs: fly ? Math.min(2.8, 1.3 + d) : Math.min(1.1, 0.45 + d * 5) };
+  });
   // running totals for the replay: miles along trips (as the crow flies, like the totals above), nights away, trips begun
   let cm = 0; KF.forEach((k, i) => { if (i && k.trip) cm += geoMi(KF[i - 1], k); k.mi = cm; });
   const ns = new Set(); HOLDS.forEach(h => { if (h.s.lvl === "stayed") for (let d = Math.floor(h.a); d < Math.floor(h.e); d++) ns.add(d); });
@@ -296,36 +303,49 @@ const defs = d3.select("#defs");
   p.append("rect").attr("width", 3.4).attr("height", 6).attr("fill", LVC[l]);
 });
 
-const zoom = d3.zoom().scaleExtent([1, 80]).on("zoom", e => {
-  vp.attr("transform", e.transform); zk = e.transform.k; zt = e.transform; sizeMarks(); checkLevel(); $("#map").classList.toggle("zoomed", zk > 1.01);
+const zoom = d3.zoom().scaleExtent([1, 80]).on("start", e => { if (e.sourceEvent) letGo(); }).on("zoom", e => {
+  vp.attr("transform", e.transform); zk = e.transform.k; zt = e.transform; sizeMarks(); if (started && !playing) placeTrav(curT); checkLevel(); $("#map").classList.toggle("zoomed", zk > 1.01);
 }).on("end", () => { clearTimeout(adT); adT = setTimeout(autoDetail, 250); });
 let adT = null;
 // globe mode: drag to spin, wheel to zoom; everything is re-projected on each frame
 let globe = false, gRot = [96, -30, 0], gZoom = 1, gBase = 1, gRaf = null;
 // full borders are slow to re-project, so a moving globe draws lighter outlines and sharpens when it stops
-const liteOf = new WeakMap();
-function lite(o) {
+const liteOf = new WeakMap(), capOf = new WeakMap();
+function lite(o, tol) {
   if (!o || typeof o !== "object") return o;
-  if (liteOf.has(o)) return liteOf.get(o);
-  const thin = (r, min) => { let l = r[0]; const out = [l]; for (let i = 1; i < r.length - 1; i++) if (Math.abs(r[i][0] - l[0]) + Math.abs(r[i][1] - l[1]) > 0.7) out.push(l = r[i]); out.push(r[r.length - 1]); return out.length < min ? r : out; };
+  let by = liteOf.get(o); if (!by) liteOf.set(o, by = {}); if (by[tol]) return by[tol];
+  const thin = (r, min) => { let l = r[0]; const out = [l]; for (let i = 1; i < r.length - 1; i++) if (Math.abs(r[i][0] - l[0]) + Math.abs(r[i][1] - l[1]) > tol) out.push(l = r[i]); out.push(r[r.length - 1]); return out.length < min ? r : out; };
   // thinning can turn a sliver inside out, which would fill the whole globe: keep the full outline of those
   const poly = p => { const q = p.map(r => thin(r, 4)); return d3.geoArea({ type: "Polygon", coordinates: q }) > 2 * Math.PI ? p : q; };
   const geo = g => !g ? g : g.type === "Polygon" ? { ...g, coordinates: poly(g.coordinates) } : g.type === "MultiPolygon" ? { ...g, coordinates: g.coordinates.map(poly) } :
     g.type === "MultiLineString" ? { ...g, coordinates: g.coordinates.map(r => thin(r, 2)) } : g;
-  const v = o.type === "FeatureCollection" ? { ...o, features: o.features.map(f => ({ ...f, geometry: geo(f.geometry) })) } : o.type === "Feature" ? { ...o, geometry: geo(o.geometry) } : geo(o);
-  liteOf.set(o, v); return v;
+  return by[tol] = o.type === "Feature" ? { ...o, geometry: geo(o.geometry) } : geo(o);
+}
+// the circle on the globe that holds a shape, to skip shapes that are out of view
+function cap(f) {
+  let c = capOf.get(f); if (c) return c;
+  const g = f.geometry, m = d3.geoCentroid(f); let r = 0;
+  (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []).forEach(p => p[0].forEach(q => { const d = d3.geoDistance(m, q); if (d > r) r = d; }));
+  capOf.set(f, c = { m, r }); return c;
 }
 let gSettle = null;
+function paintGlobe(sharp) {
+  proj.rotate(gRot).scale(gBase * gZoom);
+  const mid = [-gRot[0], -gRot[1]], half = Math.hypot(W / 2, H / 2 + 60) / proj.scale(), view = (half >= 1 ? Math.PI / 2 : Math.asin(half)) + 0.02;
+  const tol = gZoom < 1.6 ? 0.7 : gZoom < 3 ? 0.3 : 0.1, seen = f => { const c = cap(f); return d3.geoDistance(mid, c.m) < view + c.r; }, cut = f => sharp ? f : lite(f, tol);
+  d3.selectAll("#base path").attr("d", function (d) {
+    if (this.id === "gM") return null; // hidden on the globe
+    if (d.type === "Feature") return seen(d) ? path(cut(d)) : null;
+    if (d.type === "FeatureCollection") return path({ type: d.type, features: d.features.filter(seen).map(cut) });
+    return path(d);
+  });
+  d3.select("#gAir").attr("r", proj.scale() * 1.1);
+  drawRoutes(); drawPlaces(); drawPop(); drawBucket(); placeTrav(curT);
+  clearTimeout(gSettle); if (!sharp) gSettle = setTimeout(() => redrawGlobe(true), 160);
+}
 function redrawGlobe(sharp) {
   if (gRaf) return;
-  gRaf = requestAnimationFrame(() => {
-    gRaf = null; if (!globe) return;
-    proj.rotate(gRot).scale(gBase * gZoom);
-    d3.selectAll("#base path").attr("d", sharp === true ? path : d => path(lite(d)));
-    d3.select("#gAir").attr("r", proj.scale() * 1.1);
-    drawRoutes(); drawPlaces(); drawPop(); drawBucket(); placeTrav(curT);
-    clearTimeout(gSettle); if (sharp !== true) gSettle = setTimeout(() => redrawGlobe(true), 160);
-  });
+  gRaf = requestAnimationFrame(() => { gRaf = null; if (globe) paintGlobe(sharp === true); });
 }
 // a point at height h (in globe radii) above the ground, or null when the globe hides it
 function abovePt(p, h) {
@@ -357,7 +377,7 @@ const idleSpin = () => { if (!calm.matches) glide((dt, e) => { gRot = [gRot[0] +
 const setGZoom = z => { gZoom = Math.max(0.8, Math.min(10, z)); redrawGlobe(); };
 let gVel = [0, 0], gLast = 0, pinch = null;
 const tilt = v => Math.max(-90, Math.min(90, v));
-const globeDrag = d3.drag().on("start", () => { stopSpin(); gVel = [0, 0]; }).on("drag", e => {
+const globeDrag = d3.drag().on("start", () => { letGo(); stopSpin(); gVel = [0, 0]; }).on("drag", e => {
   if (pinch) return;
   const f = 0.25 / gZoom; gVel = [gVel[0] * 0.6 + e.dx * f * 0.4, gVel[1] * 0.6 - e.dy * f * 0.4]; gLast = performance.now();
   gRot = [gRot[0] + e.dx * f, tilt(gRot[1] - e.dy * f), 0]; redrawGlobe();
@@ -373,10 +393,10 @@ function setGlobe(on) {
     if (editing) setEditing(false);
     svg.interrupt().call(zoom.transform, d3.zoomIdentity); svg.on(".zoom", null);
     // pinch goes first: the drag handler stops the event
-    svg.on("touchstart.pinch", e => { if (e.touches.length === 2) { stopSpin(); pinch = { d: fingers(e), z: gZoom }; } })
+    svg.on("touchstart.pinch", e => { if (e.touches.length === 2) { letGo(); stopSpin(); pinch = { d: fingers(e), z: gZoom }; } })
       .on("touchmove.pinch", e => { if (pinch && e.touches.length === 2) { e.preventDefault(); setGZoom(pinch.z * fingers(e) / pinch.d); } }, { passive: false })
       .on("touchend.pinch touchcancel.pinch", e => { if (!e.touches.length) setTimeout(() => (pinch = null)); });
-    svg.call(globeDrag).on("wheel.globe", e => { e.preventDefault(); stopSpin(); setGZoom(gZoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    svg.call(globeDrag).on("wheel.globe", e => { e.preventDefault(); letGo(); stopSpin(); setGZoom(gZoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   } else {
     clearTimeout(gSettle); pinch = null;
     svg.on(".drag", null).on(".pinch", null).on("wheel.globe", null); svg.call(zoom).on("dblclick.zoom", null);
@@ -424,9 +444,9 @@ let zk = 1, zt = d3.zoomIdentity;
 zoom.filter(e => e.type === "touchstart" && !editing ? e.touches.length > 1 || zk > 1.01 : e.type === "wheel" || (editing ? e.button === 2 || (e.shiftKey && !e.button) : !e.ctrlKey && !e.button));
 svg.on("contextmenu", e => { if (editing) e.preventDefault(); });
 svg.call(zoom).on("dblclick.zoom", null);
-$("#zin").onclick = () => globe ? spinTo(-gRot[0], -gRot[1], Math.min(10, gZoom * 1.6), 300) : svg.transition().duration(300).call(zoom.scaleBy, 1.8);
-$("#zout").onclick = () => globe ? spinTo(-gRot[0], -gRot[1], Math.max(0.8, gZoom / 1.6), 300) : svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
-$("#zre").onclick = () => globe ? spinTo(-96, 30, 1, 500) : svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
+$("#zin").onclick = () => letGo() || globe ? spinTo(-gRot[0], -gRot[1], Math.min(10, gZoom * 1.6), 300) : svg.transition().duration(300).call(zoom.scaleBy, 1.8);
+$("#zout").onclick = () => letGo() || globe ? spinTo(-gRot[0], -gRot[1], Math.max(0.8, gZoom / 1.6), 300) : svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
+$("#zre").onclick = () => letGo() || globe ? spinTo(-96, 30, 1, 500) : svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
 
 // overlay labels: biggest first, skip any that would overlap one already shown or fall off screen
 function placeLabels() {
@@ -646,14 +666,49 @@ function drawTrail() {
   g.selectAll("path").data(segs).join("path").attr("class", "route").attr("stroke", d => d.trip.color)
     .attr("d", d => globe ? arcPath(d.pts, d.f) : path({ type: "LineString", coordinates: d.pts }));
 }
+// the follow camera: stays on the traveler, pulls back for long flights and closes in on arrival. Moving the map by hand lets go until the next play.
+let free = false;
+const following = () => opt.follow && !free;
+const syncFollow = () => ($("#oFollow").checked = following());
+function letGo() { if (playing && following()) { free = true; syncFollow(); } }
+function followCam(dt) {
+  const l = legNow(curT), p = posAt(curT), ease = 1 - Math.exp(-dt * Math.max(1, speed) / 0.32);
+  const pick = (away, home) => !l ? home : l.f < 0.6 ? away : away * Math.pow(home / away, (l.f - 0.6) / 0.4);
+  if (globe) {
+    const z = pick(l ? Math.max(1.05, Math.min(4.6, 0.6 / l.d)) : 1, 3.8), dl = (((-p[0] - gRot[0] + 180) % 360) + 360) % 360 - 180;
+    gRot = [gRot[0] + dl * ease, gRot[1] + (-p[1] - gRot[1]) * ease, 0]; gZoom *= Math.pow(z / gZoom, ease);
+    paintGlobe(); return;
+  }
+  let to = proj(p), k = 6.5;
+  if (l) {
+    const u = proj([l.a.lon, l.a.lat]), v = proj([l.b.lon, l.b.lat]);
+    if (Math.abs(l.a.lon - l.b.lon) > 180) { k = 1; to = [W / 2, H / 2]; } // crosses the edge of the flat map: show all of it
+    else k = pick(Math.max(1.3, Math.min(8, 0.45 * W / Math.max(1, Math.hypot(u[0] - v[0], u[1] - v[1])))), 6.5);
+  }
+  const k1 = zk * Math.pow(k / zk, ease), c = [(W / 2 - zt.x) / zk, (H / 2 - zt.y) / zk], x = c[0] + (to[0] - c[0]) * ease, y = c[1] + (to[1] - c[1]) * ease;
+  svg.call(zoom.transform, d3.zoomIdentity.translate(W / 2 - k1 * x, H / 2 - k1 * y).scale(k1));
+}
 const legDone = (t, i) => Math.max(0, Math.min(1, (t - KF[i].t) / (KF[i + 1].t - KF[i].t)));
+const legNow = t => { const i = kfIndex(t), b = KF[i + 1]; return b && b.leg ? { a: KF[i], b, ...b.leg, f: legDone(t, i) } : null; };
 function placeTrav(t) {
-  if (!started || !proj) { d3.select("#travg").attr("display", "none"); return; }
-  const i = kfIndex(t), a = KF[i], b = KF[i + 1];
-  const q = !globe ? proj(posAt(t)) : b ? legAt([a.lon, a.lat], [b.lon, b.lat]).at(legDone(t, i)) : abovePt([a.lon, a.lat], 0);
-  if (!q) { d3.select("#travg").attr("display", "none"); return; }
-  d3.select("#travg").attr("display", null);
-  d3.select("#trav").attr("cx", q[0]).attr("cy", q[1]); d3.select("#halo").attr("cx", q[0]).attr("cy", q[1]);
+  const g = d3.select("#travg"), hide = () => g.attr("display", "none");
+  if (!started || !proj) return hide();
+  const l = legNow(t), p = posAt(t);
+  const up = l && globe ? legAt([l.a.lon, l.a.lat], [l.b.lon, l.b.lat]).at : null, ip = l && l.b.ip;
+  const at = up || (ip ? f => proj(ip(f)) : null), q = at ? at(l.f) : globe ? abovePt(p, 0) : proj(p);
+  if (!q) return hide();
+  g.attr("display", null);
+  const fly = l && l.fly && l.f > 0.01 && l.f < 0.985;
+  d3.select("#trav").attr("cx", q[0]).attr("cy", q[1]).attr("display", fly ? "none" : null);
+  d3.select("#halo").attr("cx", q[0]).attr("cy", q[1]).attr("display", fly ? "none" : null);
+  const plane = d3.select("#plane").attr("display", fly ? null : "none"), sh = d3.select("#pshadow").attr("display", "none");
+  if (!fly) return;
+  // point it along the route as drawn; at the map's edge the next point can be on the far side, so look back instead
+  const near = r => r && Math.hypot(r[0] - q[0], r[1] - q[1]) < W / 4, n = at(Math.min(1, l.f + 0.02)), b = at(Math.max(0, l.f - 0.02));
+  const [u, v] = near(n) && l.f < 0.98 ? [q, n] : near(b) ? [b, q] : [q, q];
+  const k = globe ? 1 : zk, lift = Math.sin(Math.PI * l.f), size = (1.15 + 0.5 * lift) / k;
+  plane.attr("transform", `translate(${q[0]},${q[1]}) rotate(${Math.atan2(v[1] - u[1], v[0] - u[0]) * 180 / Math.PI + 90}) scale(${size})`);
+  const s = globe && abovePt(p, 0); if (s) sh.attr("display", null).attr("cx", s[0]).attr("cy", s[1]).attr("rx", 7 + 3 * lift).attr("ry", 4 + 2 * lift);
 }
 
 /* ---------- bucket overlay ---------- */
@@ -826,6 +881,7 @@ function play() {
   clearIdea();
   if (mode !== "world") setMode("world");
   if (!started || curT >= T_END - 0.05) { curT = T_START; camTrip = undefined; }
+  free = false; syncFollow();
   started = true; playing = true; $("#play").textContent = "❚❚"; $("#play").setAttribute("aria-label", "Pause");
   info.classList.remove("on"); lastTs = 0; requestAnimationFrame(tick); drawRoutes();
 }
@@ -834,27 +890,42 @@ $("#play").onclick = () => playing ? pause() : play();
 $$("[data-sp]").forEach(b => b.onclick = () => { speed = +b.dataset.sp; $$("[data-sp]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
 scrub.oninput = () => { if (mode !== "world") setMode("world"); started = true; seek(T_START + (T_END - T_START) * scrub.value / 100); };
 function seek(t) { curT = Math.max(T_START, Math.min(T_END, t)); camTrip = undefined; stopAt = null; frame(true); }
+let camBase = null;
+let endCam = null; // where the camera goes when a single trip or year finishes
+function advance(dt) {
+  const quick = stopAt == null ? 0.65 : 1; // the full history keeps flights shorter
+  for (let left = dt, n = 0; left > 1e-6 && n < 60; n++) {
+    const i = kfIndex(curT), a = KF[i], b = KF[i + 1]; if (!b) break;
+    const span = b.t - a.t, inTrip = !!tripAt(curT) || !!tripAt(curT + 2);
+    let rate = inTrip || !$("#skip").checked ? 4 : 90;
+    if (b.leg) rate = Math.min(rate, span / (b.leg.secs * quick)); else if (inTrip && b.trip && span > 0.05) rate = Math.min(rate, span / (0.4 * quick)); // short stops stay up long enough to read
+    rate *= speed;
+    const step = Math.min(left, (b.t - curT) / rate); curT += step * rate + (step < left ? 1e-7 : 0); left -= step;
+    if (stopAt != null && curT >= stopAt) return;
+  }
+}
 function tick(ts) {
   if (!playing) return;
   const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0; lastTs = ts;
-  const inTrip = !!tripAt(curT) || !!tripAt(curT + 2);
-  const rate = (inTrip || !$("#skip").checked ? 4 : 90) * speed;
-  curT += dt * rate;
-  if (stopAt != null && curT >= stopAt) { curT = stopAt; stopAt = null; frame(); pause(); return; }
+  advance(dt);
+  if (stopAt != null && curT >= stopAt) { curT = stopAt; stopAt = null; frame(false, dt); pause(); if (endCam && following()) endCam(); endCam = null; return; }
   if (curT >= T_END) { curT = T_END; frame(); pause(); finish(); return; }
-  frame(); requestAnimationFrame(tick);
+  frame(false, dt); requestAnimationFrame(tick);
 }
 function finish() { started = false; drawRoutes(); paint(); revealPlaces(); updateNow(); camWorld(); }
-function frame(force) {
-  placeTrav(curT);
-  if (opt.routes) drawTrail();
+function frame(force, dt = 0) {
+  const tr = tripAt(curT), chase = playing && !force && tr && following();
+  if (chase) { if (camTrip !== tr) { stopSpin(); svg.interrupt(); } followCam(dt); }
+  if (!chase || !globe) { placeTrav(curT); if (opt.routes) drawTrail(); }
   const n = PLACES.filter(p => p.first <= curT).length;
   if (n !== lastRevealN || force) { lastRevealN = n; paint(); revealPlaces(); }
-  const tr = tripAt(curT);
   if (tr !== camTrip) {
     camTrip = tr;
-    if (tr) fitTrip(tr, 900); else { const nx = KF.slice(kfIndex(curT) + 1).find(k => k.trip && k.t > curT); const gap = nx ? nx.t - curT : 99; if (gap > 4 || !nx) camWorld(baseAt(Math.floor(curT))); }
+    if (chase) { /* already on it */ } else if (tr) { if (!playing || !following()) fitTrip(tr, 900); } else { const nx = KF.slice(kfIndex(curT) + 1).find(k => k.trip && k.t > curT); const gap = nx ? nx.t - curT : 99, wait = gap / ($("#skip").checked ? 90 : 4) / speed; if (!nx || (following() ? wait > 0.8 : gap > 4)) camWorld(baseAt(Math.floor(curT))); }
   }
+  const base = baseAt(Math.floor(curT)); // moving house between trips: go along
+  if (playing && following() && !tr && camBase && base.n !== camBase) camWorld(base);
+  camBase = base.n;
   scrub.value = (curT - T_START) / (T_END - T_START) * 100;
   updateNow(); movePlayhead();
 }
@@ -865,9 +936,10 @@ function updateNow() {
     counter(Infinity); return;
   }
   $("#nowDate").textContent = fmt(curT, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  const h = holdAt(curT), tr = tripAt(curT);
+  const h = holdAt(curT), tr = tripAt(curT), l = legNow(curT);
+  if (l && l.fly && l.f < 0.985) { $("#nowWhere").innerHTML = `<b style="color:${l.b.trip.color}">✈</b> ${esc(l.a.n)} → ${esc(l.b.n)} · ${esc(l.b.trip.name)}`; counter(curT); return; }
   if (h) $("#nowWhere").innerHTML = `<b style="color:${h.t.color}">●</b> ${esc(h.s.n)}${h.s.c && h.s.c !== US ? ", " + esc(h.s.c) : h.s.s ? ", " + esc(h.s.s) : ""} · ${esc(h.t.name)}`;
-  else if (tr) $("#nowWhere").innerHTML = `<b style="color:${tr.color}">✈</b> Traveling · ${esc(tr.name)}`;
+  else if (tr) $("#nowWhere").innerHTML = l && l.f < 0.985 ? `<b style="color:${tr.color}">●</b> ${esc(l.a.n)} → ${esc(l.b.n)} · ${esc(tr.name)}` : `<b style="color:${tr.color}">●</b> ${esc(KF[kfIndex(curT) + 1]?.n || "Home")} · ${esc(tr.name)}`;
   else { const b = baseAt(Math.floor(curT)); $("#nowWhere").textContent = b.note === "Home" ? `Home in ${b.n}` : b.note.includes(b.n) ? b.note : `${b.note}, ${b.n}`; }
   counter(curT);
 }
@@ -968,7 +1040,7 @@ function playTrip(t) {
   const hs = HOLDS.filter(h => h.t === t); if (!hs.length) { fitTrip(t, 700); return; }
   if (mode !== "world") setMode("world");
   started = true; curT = hs[0].a - 0.3; camTrip = undefined; frame(true);
-  stopAt = hs[hs.length - 1].e + 0.45;
+  stopAt = hs[hs.length - 1].e + 0.499; endCam = () => fitTrip(t, 900); free = false; syncFollow();
   playing = true; $("#play").textContent = "❚❚"; lastTs = 0; requestAnimationFrame(tick);
   $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
 }
@@ -1078,7 +1150,7 @@ function playYear(y) {
   const hs = HOLDS.filter(h => y.trips.includes(h.t)); if (!hs.length) return;
   clearIdea(); if (mode !== "world") setMode("world");
   info.classList.remove("on"); started = true; curT = hs[0].a - 0.8; camTrip = undefined; frame(true);
-  stopAt = d3.max(hs, h => h.e) + 0.45; lastTs = 0;
+  stopAt = d3.max(hs, h => h.e) + 0.499; endCam = () => camWorld(baseAt(Math.floor(curT))); free = false; syncFollow(); lastTs = 0;
   if (!playing) { playing = true; requestAnimationFrame(tick); }
   $("#play").textContent = "❚❚"; $("#play").setAttribute("aria-label", "Pause");
   $("#map").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" });
@@ -1740,6 +1812,8 @@ function setUs(v) {
 }
 $$("#usSeg button").forEach(b => b.onclick = () => setUs(b.dataset.us));
 $("#oBucket").onchange = e => { opt.bucket = e.target.value; drawBucket(); };
+$("#oFollow").onchange = e => { free = false; opt.follow = e.target.checked; store.set("follow", opt.follow); if (!opt.follow && started && tripAt(curT)) fitTrip(tripAt(curT), 900); };
+syncFollow();
 $("#oHwy").onchange = e => { opt.hwy = e.target.checked; drawHwy(); legend(); };
 $("#oPop").onchange = e => { opt.pop = e.target.checked; paint(); drawPop(); legend(); };
 svg.on("click", () => d3.select("#labels").selectAll("*").remove());

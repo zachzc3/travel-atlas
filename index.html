@@ -78,6 +78,7 @@ h1 span{color:var(--accent)}
 .blab{font:600 11px Inter,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
 .bk{stroke:var(--card);stroke-width:.6px;vector-effect:non-scaling-stroke;cursor:pointer}
 #trav{fill:var(--accent);stroke:#fff;stroke-width:2px;vector-effect:non-scaling-stroke;pointer-events:none}
+#plane{fill:#fff;stroke:#1d2733;stroke-width:1.8px;vector-effect:non-scaling-stroke;stroke-linejoin:round;pointer-events:none}#pshadow{fill:#0b1a2b;opacity:.22;pointer-events:none}
 #halo{fill:var(--accent);opacity:.25;pointer-events:none}
 .maptools{position:absolute;top:10px;left:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
 .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -279,7 +280,7 @@ body.other .meonly{display:none!important}
         <radialGradient id="ballG" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset=".72" stop-color="#0b1a2b" stop-opacity=".12"/><stop offset="1" stop-color="#0b1a2b" stop-opacity=".5"/></radialGradient>
         <radialGradient id="airG"><stop offset=".88" stop-color="#6fa3c4" stop-opacity=".6"/><stop offset="1" stop-color="#6fa3c4" stop-opacity="0"/></radialGradient>
       </defs>
-      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="drives"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="olab"></g><g id="places"></g><g id="labels"></g><g id="travg"><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle></g></g>
+      <g id="vp"><g id="base"></g><g id="hwy"></g><g id="popg"></g><g id="drives"></g><g id="routes"></g><g id="ghosts"></g><g id="bucketg"></g><g id="olab"></g><g id="places"></g><g id="labels"></g><g id="travg"><ellipse id="pshadow" display="none"></ellipse><circle id="halo" r="0"></circle><circle id="trav" r="0"></circle><path id="plane" display="none" d="M0-12C1.6-12 2-9 2-7V-3L12 4V6.5L2 3.5 1.6 8.5 4.5 10.8V12.5L0 11.3-4.5 12.5V10.8L-1.6 8.5-2 3.5-12 6.5V4L-2-3V-7C-2-9-1.6-12 0-12Z"></path></g></g>
     </svg>
     <div class="maptools">
       <div class="seg" role="group" aria-label="Jump to">
@@ -338,6 +339,7 @@ body.other .meonly{display:none!important}
     <input type="range" id="scrub" min="0" max="100" step="0.01" value="0" aria-label="Timeline">
     <div class="pc">
       <div class="seg" role="group" aria-label="Speed"><button data-sp="0.5" aria-pressed="false">½×</button><button data-sp="1" aria-pressed="true">1×</button><button data-sp="3" aria-pressed="false">3×</button></div>
+      <label class="chip"><input type="checkbox" id="oFollow" checked> Follow</label>
       <label class="chip"><input type="checkbox" id="skip" checked> Skip time at home</label>
     </div>
     <div class="counter" id="counter"></div>
@@ -451,6 +453,6 @@ body.other .meonly{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 <script src="js/data.js?v=21"></script>
-<script src="js/app.js?v=32"></script>
+<script src="js/app.js?v=33"></script>
 </body>
 </html>
