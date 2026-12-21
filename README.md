@@ -8,7 +8,8 @@ Everywhere I've been since 2002, as an interactive atlas: <https://zachzc3.githu
 - **Regions**: the 4,596 states, provinces and prefectures worldwide, with district drill-downs for 14 countries, loaded from [Alt History Atlas](https://zachzc3.github.io/alt-history-atlas/).
 - **US counties**, county-collector style: counties come from stops automatically, and Edit mode lets you log drive-throughs by hand.
 - **One zoomable world map**: countries at first; the **States / Counties** switch picks how the US is drawn at any zoom. Zoom in for provinces worldwide (alt-history-atlas) and, for the 14 countries alt-history-atlas has them for, districts (loaded automatically for the country you're zoomed into). Jump buttons for World, USA, Europe and Asia.
-- **🌐 Globe**: drag to spin, scroll to zoom; the jump buttons spin to each region.
+- **🌐 Globe**: a shaded 3D globe with flights arcing above it. Drag or flick to spin, scroll or pinch to zoom; the jump buttons spin to each region. It draws lighter borders while moving and sharpens when it stops.
+- **Highlights** tab: records (farthest, longest, most miles, most returned to) and a recap of each year with its own replay. Links like `#highlights/2024` open a year. Everything is worked out from the dated trips in `js/data.js`.
 - **Passport** tab: flags of every country (by continent) and US state I've been to, with how many people live in them.
 - **Start fresh** (Trips tab): hides the built-in trips and logs so trips can be entered from scratch; the same button brings them back. Trips take a category (Family, Sports, Education, Work… or a new one).
 - **By continent** (Coverage tab): countries visited, share of each continent's people living in them, and cities over 300k I've been near.

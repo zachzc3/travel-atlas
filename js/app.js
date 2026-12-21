@@ -302,36 +302,93 @@ const zoom = d3.zoom().scaleExtent([1, 80]).on("zoom", e => {
 let adT = null;
 // globe mode: drag to spin, wheel to zoom; everything is re-projected on each frame
 let globe = false, gRot = [96, -30, 0], gZoom = 1, gBase = 1, gRaf = null;
-function redrawGlobe() {
+// full borders are slow to re-project, so a moving globe draws lighter outlines and sharpens when it stops
+const liteOf = new WeakMap();
+function lite(o) {
+  if (!o || typeof o !== "object") return o;
+  if (liteOf.has(o)) return liteOf.get(o);
+  const thin = (r, min) => { let l = r[0]; const out = [l]; for (let i = 1; i < r.length - 1; i++) if (Math.abs(r[i][0] - l[0]) + Math.abs(r[i][1] - l[1]) > 0.7) out.push(l = r[i]); out.push(r[r.length - 1]); return out.length < min ? r : out; };
+  const geo = g => !g ? g : g.type === "Polygon" ? { ...g, coordinates: g.coordinates.map(r => thin(r, 4)) } : g.type === "MultiPolygon" ? { ...g, coordinates: g.coordinates.map(p => p.map(r => thin(r, 4))) } :
+    g.type === "MultiLineString" ? { ...g, coordinates: g.coordinates.map(r => thin(r, 2)) } : g;
+  const v = o.type === "FeatureCollection" ? { ...o, features: o.features.map(f => ({ ...f, geometry: geo(f.geometry) })) } : o.type === "Feature" ? { ...o, geometry: geo(o.geometry) } : geo(o);
+  liteOf.set(o, v); return v;
+}
+let gSettle = null;
+function redrawGlobe(sharp) {
   if (gRaf) return;
   gRaf = requestAnimationFrame(() => {
-    gRaf = null; proj.rotate(gRot).scale(gBase * gZoom);
-    d3.selectAll("#base path").attr("d", path);
+    gRaf = null; if (!globe) return;
+    proj.rotate(gRot).scale(gBase * gZoom);
+    d3.selectAll("#base path").attr("d", sharp === true ? path : d => path(lite(d)));
+    d3.select("#gAir").attr("r", proj.scale() * 1.1);
     drawRoutes(); drawPlaces(); drawPop(); drawBucket(); placeTrav(curT);
+    clearTimeout(gSettle); if (sharp !== true) gSettle = setTimeout(() => redrawGlobe(true), 160);
   });
 }
-const globeDrag = d3.drag().on("drag", e => {
-  const f = 0.25 / gZoom;
-  gRot = [gRot[0] + e.dx * f, Math.max(-90, Math.min(90, gRot[1] - e.dy * f)), 0]; redrawGlobe();
+// a point at height h (in globe radii) above the ground, or null when the globe hides it
+function abovePt(p, h) {
+  const q = proj(p), [cx, cy] = proj.translate(), R = proj.scale(), x = (q[0] - cx) * (1 + h), y = (q[1] - cy) * (1 + h);
+  return d3.geoDistance(p, [-gRot[0], -gRot[1]]) < Math.PI / 2 || Math.hypot(x, y) > R ? [cx + x, cy + y] : null;
+}
+// legs over about 275 miles rise off the globe; shorter ones hug the ground
+function legAt(a, b) {
+  const d = d3.geoDistance(a, b), ip = d3.geoInterpolate(a, b), top = d > 0.07 ? Math.min(0.32, d * 0.2) : 0;
+  return { n: top ? Math.max(8, Math.ceil(d * 22)) : 1, at: t => abovePt(ip(t), top * Math.sin(Math.PI * t)) };
+}
+function arcPath(pts, last = 1) { // last: how much of the final leg is flown so far
+  let s = "", pen = false;
+  const go = q => { if (!q) { pen = false; return; } s += (pen ? "L" : "M") + q[0].toFixed(1) + "," + q[1].toFixed(1); pen = true; };
+  for (let i = 1; i < pts.length; i++) {
+    const { n, at } = legAt(pts[i - 1], pts[i]), f = i === pts.length - 1 ? last : 1;
+    for (let j = i === 1 ? 0 : 1; j <= n; j++) go(at(f * j / n));
+  }
+  return s || null;
+}
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let gTimer = null;
+function stopSpin() { if (gTimer) { gTimer.stop(); gTimer = null; } d3.select(document.documentElement).interrupt(); }
+function glide(step) { // step(dt, elapsed) returns false to stop
+  stopSpin(); let l = 0;
+  gTimer = d3.timer(e => { const dt = Math.min(50, e - l); l = e; if (!globe || step(dt, e) === false) { stopSpin(); return; } redrawGlobe(); });
+}
+const idleSpin = () => { if (!calm.matches) glide((dt, e) => { gRot = [gRot[0] + dt * 0.008, gRot[1], 0]; return e < 30000; }); };
+const setGZoom = z => { gZoom = Math.max(0.8, Math.min(10, z)); redrawGlobe(); };
+let gVel = [0, 0], gLast = 0, pinch = null;
+const tilt = v => Math.max(-90, Math.min(90, v));
+const globeDrag = d3.drag().on("start", () => { stopSpin(); gVel = [0, 0]; }).on("drag", e => {
+  if (pinch) return;
+  const f = 0.25 / gZoom; gVel = [gVel[0] * 0.6 + e.dx * f * 0.4, gVel[1] * 0.6 - e.dy * f * 0.4]; gLast = performance.now();
+  gRot = [gRot[0] + e.dx * f, tilt(gRot[1] - e.dy * f), 0]; redrawGlobe();
+}).on("end", () => {
+  if (pinch || calm.matches || performance.now() - gLast > 60 || Math.hypot(...gVel) < 0.15) return;
+  glide(dt => { const k = dt / 16; gRot = [gRot[0] + gVel[0] * k, tilt(gRot[1] + gVel[1] * k), 0]; gVel = gVel.map(v => v * Math.pow(0.95, k)); return Math.hypot(...gVel) > 0.03; });
 });
+const fingers = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
 function setGlobe(on) {
   if (on === globe) return;
-  globe = on; $("#globeBtn").setAttribute("aria-pressed", on);
+  stopSpin(); globe = on; $("#globeBtn").setAttribute("aria-pressed", on);
   if (on) {
     if (editing) setEditing(false);
-    svg.call(zoom.transform, d3.zoomIdentity); svg.on(".zoom", null);
-    svg.call(globeDrag).on("wheel.globe", e => { e.preventDefault(); gZoom = Math.max(0.8, Math.min(10, gZoom * Math.exp(-e.deltaY * 0.0015))); redrawGlobe(); }, { passive: false });
+    svg.interrupt().call(zoom.transform, d3.zoomIdentity); svg.on(".zoom", null);
+    // pinch goes first: the drag handler stops the event
+    svg.on("touchstart.pinch", e => { if (e.touches.length === 2) { stopSpin(); pinch = { d: fingers(e), z: gZoom }; } })
+      .on("touchmove.pinch", e => { if (pinch && e.touches.length === 2) { e.preventDefault(); setGZoom(pinch.z * fingers(e) / pinch.d); } }, { passive: false })
+      .on("touchend.pinch touchcancel.pinch", e => { if (!e.touches.length) setTimeout(() => (pinch = null)); });
+    svg.call(globeDrag).on("wheel.globe", e => { e.preventDefault(); stopSpin(); setGZoom(gZoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   } else {
-    svg.on(".drag", null).on("wheel.globe", null); svg.call(zoom).on("dblclick.zoom", null);
+    clearTimeout(gSettle); pinch = null;
+    svg.on(".drag", null).on(".pinch", null).on("wheel.globe", null); svg.call(zoom).on("dblclick.zoom", null);
   }
-  $("#map").classList.toggle("globe", on);
-  drawBase();
+  $("#map").classList.toggle("globe", on); $(".mapcard").classList.toggle("globe", on);
+  resize();
+  if (on && !started) idleSpin();
 }
 function spinTo(lon, lat, z, dur = 900) {
-  const r0 = gRot.slice(), z0 = gZoom, r1 = [-lon, -lat, 0];
-  if (r1[0] - r0[0] > 180) r1[0] -= 360; if (r0[0] - r1[0] > 180) r1[0] += 360;
-  d3.transition().duration(dur).tween("spin", () => t => { gRot = [r0[0] + (r1[0] - r0[0]) * t, r0[1] + (r1[1] - r0[1]) * t, 0]; gZoom = z0 + ((z ?? z0) - z0) * t; redrawGlobe(); });
+  stopSpin();
+  const r0 = gRot.slice(), z0 = gZoom, dl = (((-lon - r0[0] + 180) % 360) + 360) % 360 - 180;
+  d3.transition().duration(calm.matches ? 0 : dur).tween("spin", () => t => { gRot = [r0[0] + dl * t, r0[1] + (-lat - r0[1]) * t, 0]; gZoom = z0 + ((z ?? z0) - z0) * t; redrawGlobe(); });
 }
+const camWorld = () => globe ? spinTo(-gRot[0], -gRot[1], 1) : svg.transition().duration(900).call(zoom.transform, d3.zoomIdentity);
 const LEVEL_NOTE = { world: "Countries", regions: "US states · Provinces & departments", detail: "US counties · Districts" };
 // the switch on the map picks the level everywhere: countries, states & provinces, or counties & districts.
 // The US is drawn once (whole, as states or as counties), never two at once: the outlines don't match at the coast.
@@ -364,9 +421,9 @@ let zk = 1, zt = d3.zoomIdentity;
 zoom.filter(e => e.type === "touchstart" && !editing ? e.touches.length > 1 || zk > 1.01 : e.type === "wheel" || (editing ? e.button === 2 || (e.shiftKey && !e.button) : !e.ctrlKey && !e.button));
 svg.on("contextmenu", e => { if (editing) e.preventDefault(); });
 svg.call(zoom).on("dblclick.zoom", null);
-$("#zin").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1.8);
-$("#zout").onclick = () => svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
-$("#zre").onclick = () => svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
+$("#zin").onclick = () => globe ? spinTo(-gRot[0], -gRot[1], Math.min(10, gZoom * 1.6), 300) : svg.transition().duration(300).call(zoom.scaleBy, 1.8);
+$("#zout").onclick = () => globe ? spinTo(-gRot[0], -gRot[1], Math.max(0.8, gZoom / 1.6), 300) : svg.transition().duration(300).call(zoom.scaleBy, 1 / 1.8);
+$("#zre").onclick = () => globe ? spinTo(-96, 30, 1, 500) : svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
 
 // overlay labels: biggest first, skip any that would overlap one already shown or fall off screen
 function placeLabels() {
@@ -449,9 +506,10 @@ function resize() {
 }
 function drawBase() {
   const g = d3.select("#base"); g.selectAll("*").remove();
-  if (globe) { proj = d3.geoOrthographic().fitExtent([[12, 12], [W - 12, H - 12]], { type: "Sphere" }).clipAngle(90); gBase = proj.scale(); proj.scale(gBase * gZoom).rotate(gRot); }
+  if (globe) { proj = d3.geoOrthographic().fitExtent([[16, $(".maptools").offsetHeight + 28], [W - 16, H - 22]], { type: "Sphere" }).clipAngle(90); gBase = proj.scale(); proj.scale(gBase * gZoom).rotate(gRot); }
   else proj = d3.geoNaturalEarth1().fitExtent([[8, 8], [W - 8, H - 8]], { type: "Sphere" });
   path = d3.geoPath(proj);
+  if (globe) g.append("circle").attr("id", "gAir").attr("cx", proj.translate()[0]).attr("cy", proj.translate()[1]).attr("r", proj.scale() * 1.1).attr("fill", "url(#airG)");
   g.append("path").datum({ type: "Sphere" }).attr("d", path).attr("fill", "var(--ocean)");
   g.append("path").datum(d3.geoGraticule10()).attr("class", "mesh").attr("d", path).attr("stroke-opacity", .25);
   // countries
@@ -485,7 +543,7 @@ function drawBase() {
   // lakes always read as water, over every fill
   if (LAKES) g.append("path").datum(LAKES).attr("class", "lake").attr("d", path);
   g.append("path").datum(topojson.mesh(world, world.objects.countries, (a, b) => a !== b)).attr("id", "gM").attr("class", "mesh st").attr("d", path).attr("stroke-width", .9).attr("stroke-opacity", .9);
-  if (globe) g.append("path").datum({ type: "Sphere" }).attr("class", "globe-edge").attr("d", path);
+  if (globe) { g.append("path").datum({ type: "Sphere" }).attr("class", "globe-shade").attr("d", path); g.append("path").datum({ type: "Sphere" }).attr("class", "globe-edge").attr("d", path); }
   drawDetail(); applyLevel();
   paint(); drawHwy(); drawPop(); drawRoutes(); drawPlaces(); drawBucket(); placeTrav(curT);
 }
@@ -567,7 +625,7 @@ function drawRoutes() {
     st.forEach(s => { if (s.p) coords.push(...s.p); coords.push([s.lon, s.lat]); });
     if (t.backP) coords.push(...t.backP);
     coords.push([back.lon, back.lat]);
-    g.append("path").attr("class", "route").attr("stroke", t.color).datum(t).attr("d", path({ type: "LineString", coordinates: coords }));
+    g.append("path").attr("class", "route").attr("stroke", t.color).datum(t).attr("d", globe ? arcPath(coords) : path({ type: "LineString", coordinates: coords }));
   });
 }
 let trailSel = null;
@@ -580,14 +638,16 @@ function drawTrail() {
     const trip = k.trip && k.trip === prev.trip ? k.trip : null;
     if (!trip) { cur = null; continue; }
     if (!cur || cur.trip !== trip) { cur = { trip, pts: [[prev.lon, prev.lat]] }; segs.push(cur); }
-    if (j === i + 1) cur.pts.push(posAt(curT)); else cur.pts.push([k.lon, k.lat]);
+    if (j === i + 1 && globe) { cur.pts.push([k.lon, k.lat]); cur.f = legDone(curT, i); } else if (j === i + 1) cur.pts.push(posAt(curT)); else cur.pts.push([k.lon, k.lat]);
   }
   g.selectAll("path").data(segs).join("path").attr("class", "route").attr("stroke", d => d.trip.color)
-    .attr("d", d => path({ type: "LineString", coordinates: d.pts }));
+    .attr("d", d => globe ? arcPath(d.pts, d.f) : path({ type: "LineString", coordinates: d.pts }));
 }
+const legDone = (t, i) => Math.max(0, Math.min(1, (t - KF[i].t) / (KF[i + 1].t - KF[i].t)));
 function placeTrav(t) {
   if (!started || !proj) { d3.select("#travg").attr("display", "none"); return; }
-  const p = posAt(t), q = proj(p);
+  const i = kfIndex(t), a = KF[i], b = KF[i + 1];
+  const q = !globe ? proj(posAt(t)) : b ? legAt([a.lon, a.lat], [b.lon, b.lat]).at(legDone(t, i)) : abovePt([a.lon, a.lat], 0);
   if (!q) { d3.select("#travg").attr("display", "none"); return; }
   d3.select("#travg").attr("display", null);
   d3.select("#trav").attr("cx", q[0]).attr("cy", q[1]); d3.select("#halo").attr("cx", q[0]).attr("cy", q[1]);
@@ -781,7 +841,7 @@ function tick(ts) {
   if (curT >= T_END) { curT = T_END; frame(); pause(); finish(); return; }
   frame(); requestAnimationFrame(tick);
 }
-function finish() { started = false; drawRoutes(); paint(); revealPlaces(); updateNow(); svg.transition().duration(900).call(zoom.transform, d3.zoomIdentity); }
+function finish() { started = false; drawRoutes(); paint(); revealPlaces(); updateNow(); camWorld(); }
 function frame(force) {
   placeTrav(curT);
   if (opt.routes) drawTrail();
@@ -790,7 +850,7 @@ function frame(force) {
   const tr = tripAt(curT);
   if (tr !== camTrip) {
     camTrip = tr;
-    if (tr) fitTrip(tr, 900); else { const nx = KF.slice(kfIndex(curT) + 1).find(k => k.trip && k.t > curT); const gap = nx ? nx.t - curT : 99; if (gap > 4 || !nx) svg.transition().duration(900).call(zoom.transform, d3.zoomIdentity); }
+    if (tr) fitTrip(tr, 900); else { const nx = KF.slice(kfIndex(curT) + 1).find(k => k.trip && k.t > curT); const gap = nx ? nx.t - curT : 99; if (gap > 4 || !nx) camWorld(); }
   }
   scrub.value = (curT - T_START) / (T_END - T_START) * 100;
   updateNow(); movePlayhead();
@@ -924,11 +984,7 @@ function stats() {
   const ss = new Set([...stateLv.keys()]), ssC = new Set([...stateLv].filter(([, o]) => !o.lk).map(([k]) => k));
   const cont = new Set([...cs].map(c => CONTINENT[c]).filter(Boolean));
   let miles = 0;
-  TRIPS.filter(t => okSt(t.status)).forEach(t => {
-    const st = t.stops.filter(s => s.d0 && okSt(stOf(s, t))); if (!st.length) return;
-    const pts = [tripHome(t, dayN(st[0].d0)), ...st, tripBack(t, dayN(st[st.length - 1].d1 || st[st.length - 1].d0) + 1)];
-    for (let i = 1; i < pts.length; i++) miles += geoMi(pts[i - 1], pts[i]);
-  });
+  TRIPS.filter(t => okSt(t.status)).forEach(t => tripLegs(t).forEach(l => miles += l.mi));
   const nights = new Set(); HOLDS.forEach(h => { if (h.s.lvl === "stayed") for (let d = Math.floor(h.a); d < Math.floor(h.e); d++) nights.add(d); });
   const nCo = countyLevel.size;
   const popUS = d3.sum(Object.entries(POP), ([k, v]) => +k.slice(0, 2) <= 56 ? v : 0), popGot = d3.sum([...countyLevel.keys()], k => POP[k] || 0);
@@ -938,6 +994,91 @@ function stats() {
     box(provinces ? provLevel.size : "…", "states &amp; provinces", `<small>worldwide</small>`) + box(nCo, "US counties", `<small>of ${d3.format(",")(counties.length)}</small>`) + box(ps.length, "cities &amp; towns", extra(ps.length, conf.length)) +
     (popUS ? box(Math.round(popGot / 1e6) + "M", "people live in those counties", `<small>${(popGot / popUS * 100).toFixed(1)}% of Americans</small>`) : "") +
     (METROS.length ? (ms => box(ms.slice(0, 100).filter(m => m.been).length, "of the 100 biggest US metros", `<small>${ms.filter(m => m.been).length} of ${ms.length} metros overall</small>`))(metroStats()) : "") + box(Math.round(miles / 1000) + "k", "miles traveled", "<small>as the crow flies</small>") + box(nights.size, "nights away", "<small>on dated trips</small>");
+}
+// the legs of a dated trip, home to home, in straight lines
+function tripLegs(t) {
+  const st = t.stops.filter(s => s.d0 && okSt(stOf(s, t))); if (!st.length) return [];
+  const pts = [tripHome(t, dayN(st[0].d0)), ...st, tripBack(t, dayN(st[st.length - 1].d1 || st[st.length - 1].d0) + 1)];
+  return pts.slice(1).map((b, i) => ({ a: pts[i], b, mi: geoMi(pts[i], b) }));
+}
+
+/* ---------- highlights tab: records and a recap of each year ---------- */
+let hiYear = null, hiBy = "miles";
+const HI_BY = [["miles", "Miles"], ["nights", "Nights away"], ["fresh", "New places"]];
+const commas = n => Math.round(n).toLocaleString("en-US");
+const plural = (n, one, many = one + "s") => `${commas(n)} ${n === 1 ? one : many}`;
+const placeName = p => p.n + (p.c === US ? ", " + p.s : p.c === p.n ? "" : ", " + p.c);
+function yearData() {
+  const Y = new Map(), yr = d => dateOf(d).getUTCFullYear();
+  const get = y => { if (!Y.has(y)) Y.set(y, { y, trips: [], miles: 0, nights: 0, fresh: [], countries: [], states: [] }); return Y.get(y); };
+  TRIPS.filter(t => okSt(t.status) && tripLegs(t).length).forEach(t => {
+    const o = get(yr(dayN(t.stops.find(s => s.d0 && okSt(stOf(s, t))).d0))); o.trips.push(t); tripLegs(t).forEach(l => o.miles += l.mi);
+  });
+  NIGHTS.forEach(d => get(yr(d)).nights++);
+  const cs = new Map(), ss = new Map(), early = (m, k, d) => { if (k && d < Infinity && !(m.get(k) <= d)) m.set(k, d); };
+  PLACES.filter(p => shown(p) && p.first < Infinity && p.n !== HOME.n).forEach(p => { get(yr(p.first)).fresh.push(p); early(cs, p.c, p.first); if (p.c === US) early(ss, p.s, p.first); });
+  ROUTE_ST.forEach((d, n) => { if (stateLv.has(n)) early(ss, n, d); });
+  cs.delete(US); ss.delete(HOME.s); // home doesn't count as new
+  cs.forEach((d, c) => get(yr(d)).countries.push(c)); ss.forEach((d, s) => get(yr(d)).states.push(s));
+  if (!Y.size) return [];
+  const end = yr(today); for (let y = Math.min(...Y.keys()); y <= end; y++) get(y);
+  return [...Y.values()].sort((a, b) => a.y - b.y);
+}
+function records(years) {
+  const best = (list, f) => list.length ? list.reduce((m, x) => f(x) > f(m) ? x : m) : null;
+  const trips = years.flatMap(y => y.trips), ps = PLACES.filter(p => shown(p)), R = [];
+  const add = (label, value, detail, go) => R.push({ label, value, detail, go });
+  if (!trips.length) return R;
+  const goPlace = p => { openPlace(p); fitPts([p], 800, 5); };
+  const days = t => { const s = t.stops.filter(x => x.d0 && okSt(stOf(x, t))); return dayN(s[s.length - 1].d1 || s[s.length - 1].d0) - dayN(s[0].d0) + 1; };
+  const mi = t => d3.sum(tripLegs(t), l => l.mi);
+  const far = best(ps, p => geoMi(HOME, p)), long = best(trips, days), most = best(trips, mi);
+  const leg = best(trips.flatMap(t => tripLegs(t).map(l => ({ ...l, t }))), l => l.mi);
+  add(`Farthest from ${HOME.n}`, commas(geoMi(HOME, far)) + " mi", placeName(far), () => goPlace(far));
+  add("Longest trip", plural(days(long), "day"), long.name + (long.approx ? " (approx. dates)" : ""), () => showTrip(long));
+  add("Most miles in one trip", commas(mi(most)) + " mi", `${most.name}, ${most.year}`, () => showTrip(most));
+  add("Longest jump between stops", commas(leg.mi) + " mi", `${leg.a.n} → ${leg.b.n}`, () => showTrip(leg.t));
+  const stops = t => new Set(t.stops.filter(s => okSt(stOf(s, t))).map(placeKey)).size, packed = best(trips, stops);
+  add("Most stops in one trip", plural(stops(packed), "place"), `${packed.name}, ${packed.year}`, () => showTrip(packed));
+  const homes = new Set(bases().map(b => b.n)), back = p => new Set(p.visits.filter(v => okSt(v.st) && v.trip.id !== "base" && v.trip.id !== "sports-venues").map(v => v.trip)).size;
+  const fav = best(ps.filter(p => !homes.has(p.n)), back);
+  if (fav && back(fav) > 1) {
+    const tied = ps.filter(p => !homes.has(p.n) && back(p) === back(fav)); // name every place that shares the record
+    add("Most returned to", plural(back(fav), "trip") + (tied.length > 1 ? " each" : ""), tied.slice(0, 4).map(placeName).join(" · ") + (tied.length > 4 ? ` and ${tied.length - 4} more` : ""), () => tied.length > 1 ? (info.classList.remove("on"), fitPts(tied, 800, 5)) : goPlace(fav));
+  }
+  const lat = p => Math.abs(p.lat).toFixed(1) + "°" + (p.lat < 0 ? "S" : "N"), n = best(ps, p => p.lat), s = best(ps, p => -p.lat);
+  add("Farthest north", lat(n), placeName(n), () => goPlace(n)); add("Farthest south", lat(s), placeName(s), () => goPlace(s));
+  return R;
+}
+function renderHighlights() {
+  const years = yearData(), R = records(years);
+  $("#records").innerHTML = R.map((r, i) => `<button class="rec" data-rec="${i}"><span>${esc(r.label)}</span><b>${esc(r.value)}</b><small>${esc(r.detail)}</small></button>`).join("");
+  $$("[data-rec]").forEach(b => b.onclick = () => { leaveReplay(); R[+b.dataset.rec].go(); $("#map").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" }); });
+  $("#hiBy").innerHTML = HI_BY.map(([k, l]) => `<button data-hb="${k}" aria-pressed="${k === hiBy}">${l}</button>`).join("");
+  $$("[data-hb]").forEach(b => b.onclick = () => { hiBy = b.dataset.hb; renderHighlights(); });
+  if (!years.length) { $("#yearBars").innerHTML = ""; $("#yearCard").innerHTML = "<p>No dated trips yet.</p>"; return; }
+  if (!years.some(y => y.y === hiYear)) hiYear = (years.filter(y => y.trips.length).pop() || years[years.length - 1]).y;
+  const val = y => hiBy === "fresh" ? y.fresh.length : y[hiBy], top = d3.max(years, val) || 1, bars = $("#yearBars"), x = bars.scrollLeft, first = !bars.children.length;
+  const short = v => v >= 1000 ? (v / 1000).toFixed(v < 9950 ? 1 : 0) + "k" : Math.round(v);
+  bars.innerHTML = years.map(y => `<button data-yr="${y.y}" aria-pressed="${y.y === hiYear}" aria-label="${y.y}: ${plural(val(y), { miles: "mile", nights: "night", fresh: "new place" }[hiBy])}"><em>${val(y) ? short(val(y)) : ""}</em><i style="height:${val(y) ? Math.max(3, val(y) / top * 120) : 0}px"></i><span>${y.y}</span></button>`).join("");
+  $$("[data-yr]").forEach(b => b.onclick = () => { hiYear = +b.dataset.yr; renderHighlights(); history.replaceState(null, "", "#highlights/" + hiYear); $(`[data-yr="${hiYear}"]`).focus({ preventScroll: true }); });
+  if (first) showYear(); else bars.scrollLeft = x;
+  const y = years.find(o => o.y === hiYear), list = (h, a) => a.length ? `<p><b>${h}</b> ${a.map(esc).join(", ")}</p>` : "";
+  $("#yearCard").innerHTML = `<h3>${y.y}</h3><div class="ynums">${[[y.trips.length, "trip"], [y.miles, "mile"], [y.nights, "night away", "nights away"], [y.fresh.length, "new place"]].map(([n, a, b]) => `<span><b>${commas(n)}</b> ${Math.round(n) === 1 ? a : b || a + "s"}</span>`).join("")}</div>` +
+    list("New countries:", y.countries) + list("New states:", y.states) +
+    (y.trips.length ? `<div class="triplegend">${y.trips.map(t => `<button class="tl" data-ht="${esc(t.id)}"><i style="background:${t.color}"></i>${esc(t.name)}</button>`).join("")}</div><div class="acts"><button class="btn pri" id="playYear">▶ Replay ${y.y}</button></div>` : "<p>No trips logged this year.</p>");
+  $$("[data-ht]").forEach(b => b.onclick = () => playTrip(TRIPS.find(t => t.id === b.dataset.ht)));
+  if ($("#playYear")) $("#playYear").onclick = () => playYear(y);
+}
+function showYear() { const b = $(`[data-yr="${hiYear}"]`), w = $("#yearBars"); if (b) w.scrollLeft = b.offsetLeft - w.offsetLeft - w.clientWidth / 2 + b.offsetWidth / 2; }
+function playYear(y) {
+  const hs = HOLDS.filter(h => y.trips.includes(h.t)); if (!hs.length) return;
+  clearIdea(); if (mode !== "world") setMode("world");
+  info.classList.remove("on"); started = true; curT = hs[0].a - 0.8; camTrip = undefined; frame(true);
+  stopAt = d3.max(hs, h => h.e) + 0.45; lastTs = 0;
+  if (!playing) { playing = true; requestAnimationFrame(tick); }
+  $("#play").textContent = "❚❚"; $("#play").setAttribute("aria-label", "Pause");
+  $("#map").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "center" });
 }
 function legend() {
   const rows = [4, 3, 2, 1].map(l => `<div><i class="sw" style="background:${LVC[l]}"></i>${LVN[l]}</div>`).join("");
@@ -1573,13 +1714,14 @@ function renderIdeas() {
 function tab(name) {
   $$(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
   $$("section.pane").forEach(s => s.hidden = s.id !== "p-" + name);
-  history.replaceState(null, "", "#" + name);
+  if (name === "highlights") showYear();
+  history.replaceState(null, "", "#" + name + (name === "highlights" && hiYear ? "/" + hiYear : ""));
 }
 $$(".tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 function refresh() {
   CITIES.forEach(c => delete c._been);
   PLACES = buildPlaces(); buildTimeline(); computeLevels(); computeProv(); stats(); legend(); detail = null;
-  drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas();
+  drawBase(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas(); renderHighlights();
 }
 $("#layersBtn").onclick = () => { const on = $("#layers").classList.toggle("open"); $("#layersBtn").setAttribute("aria-expanded", on); document.documentElement.style.setProperty("--tb", ($(".maptools").offsetHeight + 16) + "px"); };
 $("#moreStats").onclick = () => { const on = $("#stats").classList.toggle("all"); $("#moreStats").setAttribute("aria-expanded", on); $("#moreStats").textContent = on ? "Fewer stats" : "More stats"; };
@@ -1634,9 +1776,9 @@ Promise.all([
   const missing = [...new Set(PLACES.map(p => p.c))].filter(c => !names.has(c));
   if (missing.length) console.warn("Country names not in the map:", missing);
   buildTimeline(); computeLevels(); stats(); legend();
-  resize(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas(); updateNow();
+  resize(); buildCalendar(); renderTrips(); renderPlaces(); renderContinents(); renderPassport(); renderCounties(); renderMetros(); renderRegions(); renderBucket(); renderIdeas(); renderHighlights(); updateNow();
   loadProvinces();
-  const h = location.hash.slice(1); if (h && $("#p-" + h)) tab(h);
+  const [h, sub] = location.hash.slice(1).split("/"); if (h === "highlights" && +sub) { hiYear = +sub; renderHighlights(); } if (h && document.getElementById("p-" + h)) tab(h);
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
 }).catch(err => { console.error(err); $("#nowWhere").textContent = "Map data failed to load. Check your connection and refresh."; });
 })();
