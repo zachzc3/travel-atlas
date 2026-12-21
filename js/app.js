@@ -308,7 +308,9 @@ function lite(o) {
   if (!o || typeof o !== "object") return o;
   if (liteOf.has(o)) return liteOf.get(o);
   const thin = (r, min) => { let l = r[0]; const out = [l]; for (let i = 1; i < r.length - 1; i++) if (Math.abs(r[i][0] - l[0]) + Math.abs(r[i][1] - l[1]) > 0.7) out.push(l = r[i]); out.push(r[r.length - 1]); return out.length < min ? r : out; };
-  const geo = g => !g ? g : g.type === "Polygon" ? { ...g, coordinates: g.coordinates.map(r => thin(r, 4)) } : g.type === "MultiPolygon" ? { ...g, coordinates: g.coordinates.map(p => p.map(r => thin(r, 4))) } :
+  // thinning can turn a sliver inside out, which would fill the whole globe: keep the full outline of those
+  const poly = p => { const q = p.map(r => thin(r, 4)); return d3.geoArea({ type: "Polygon", coordinates: q }) > 2 * Math.PI ? p : q; };
+  const geo = g => !g ? g : g.type === "Polygon" ? { ...g, coordinates: poly(g.coordinates) } : g.type === "MultiPolygon" ? { ...g, coordinates: g.coordinates.map(poly) } :
     g.type === "MultiLineString" ? { ...g, coordinates: g.coordinates.map(r => thin(r, 2)) } : g;
   const v = o.type === "FeatureCollection" ? { ...o, features: o.features.map(f => ({ ...f, geometry: geo(f.geometry) })) } : o.type === "Feature" ? { ...o, geometry: geo(o.geometry) } : geo(o);
   liteOf.set(o, v); return v;
