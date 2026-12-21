@@ -390,7 +390,8 @@ function spinTo(lon, lat, z, dur = 900) {
   const r0 = gRot.slice(), z0 = gZoom, dl = (((-lon - r0[0] + 180) % 360) + 360) % 360 - 180;
   d3.transition().duration(calm.matches ? 0 : dur).tween("spin", () => t => { gRot = [r0[0] + dl * t, r0[1] + (-lat - r0[1]) * t, 0]; gZoom = z0 + ((z ?? z0) - z0) * t; redrawGlobe(); });
 }
-const camWorld = () => globe ? spinTo(-gRot[0], -gRot[1], 1) : svg.transition().duration(900).call(zoom.transform, d3.zoomIdentity);
+// between trips the globe turns back to wherever home was on that day
+const camWorld = (home = { lon: -96, lat: 30 }) => globe ? spinTo(home.lon, Math.min(home.lat, 35), 1) : svg.transition().duration(900).call(zoom.transform, d3.zoomIdentity);
 const LEVEL_NOTE = { world: "Countries", regions: "US states · Provinces & departments", detail: "US counties · Districts" };
 // the switch on the map picks the level everywhere: countries, states & provinces, or counties & districts.
 // The US is drawn once (whole, as states or as counties), never two at once: the outlines don't match at the coast.
@@ -852,7 +853,7 @@ function frame(force) {
   const tr = tripAt(curT);
   if (tr !== camTrip) {
     camTrip = tr;
-    if (tr) fitTrip(tr, 900); else { const nx = KF.slice(kfIndex(curT) + 1).find(k => k.trip && k.t > curT); const gap = nx ? nx.t - curT : 99; if (gap > 4 || !nx) camWorld(); }
+    if (tr) fitTrip(tr, 900); else { const nx = KF.slice(kfIndex(curT) + 1).find(k => k.trip && k.t > curT); const gap = nx ? nx.t - curT : 99; if (gap > 4 || !nx) camWorld(baseAt(Math.floor(curT))); }
   }
   scrub.value = (curT - T_START) / (T_END - T_START) * 100;
   updateNow(); movePlayhead();
