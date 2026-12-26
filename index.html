@@ -212,7 +212,8 @@ tr.click:hover td{background:var(--card)}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}
 .bar i{display:block;height:100%;background:var(--stayed)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px}
-@media (max-width:860px){.two{grid-template-columns:1fr}}
+@media (max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.tscroll,#regionTable{overflow-x:auto}
 .prog{display:flex;align-items:center;gap:10px;font-size:14px}
 .prog .bar{flex:1;height:10px}
 .checks{columns:2 220px;font-size:13.5px;margin-top:8px}
@@ -392,7 +393,7 @@ body.other .meonly{display:none!important}
   <section class="pane" id="p-counties" hidden>
     <h2>By continent</h2>
     <p class="sub">Countries visited, the share of each continent's people who live in them (Natural Earth population estimates), and cities over 300,000 people within 20 miles of a stop.</p>
-    <table id="contTable"></table>
+    <div class="tscroll"><table id="contTable"></table></div>
     <h2 style="margin-top:36px">Counties &amp; states</h2>
     <p class="sub">A county counts once a stop or a drive goes through it. <span class="own">Turn on <b>Edit counties</b>, then zoom in on the map and click or drag across counties to paint them, or use <b>＋ Add trip</b> to log a drive.</span></p>
     <div class="filters own meonly">
@@ -403,14 +404,14 @@ body.other .meonly{display:none!important}
     </div>
     <div class="two">
       <div id="cSummary"></div>
-      <div><table id="stateTable"></table></div>
+      <div><div class="tscroll"><table id="stateTable"></table></div></div>
     </div>
     <h2 style="margin-top:36px">Metro areas</h2>
     <p class="sub">All 387 US metropolitan areas by 2024 population (Census). A metro counts once a trip reaches any of its counties; "Reached" is the share of its people who live in those counties. Click a row to zoom to it, or pick <b>US metro areas</b> in the map's Overlay menu.</p>
     <div class="stats" id="metroSummary" style="margin-top:0"></div>
     <p class="note" id="metroNext" style="margin:12px 0"></p>
     <div class="filters" id="metroFilters"></div>
-    <table id="metroTable"></table>
+    <div class="tscroll"><table id="metroTable"></table></div>
     <h2 style="margin-top:36px">States &amp; provinces worldwide</h2>
     <p class="sub">The same idea for the whole world, using the 4,596 first-level regions (states, provinces, prefectures, counties) and the district layers from <a href="https://zachzc3.github.io/alt-history-atlas/">Alt History Atlas</a>. Click a country to zoom to it, or open its districts where finer data exists.</p>
     <div id="regionTable"></div>
